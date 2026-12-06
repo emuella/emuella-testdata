@@ -905,6 +905,7 @@ fn validate_decoded_pixel_comparison_plan(
             )));
         }
         validate_class0_component(suite, &case.id, case.compliance_class, case.component)?;
+        validate_component_record_id(suite, &case.id, case.compliance_class, case.component)?;
         inputs.register(
             suite,
             &case.input,
@@ -1371,6 +1372,32 @@ fn validate_class0_component(
     if compliance_class == DecodedPixelComplianceClass::Class0 && component != 0 {
         return Err(CatalogueError::message(format!(
             "suite {} decoded-pixel record {id} selects a component other than the first for Class 0",
+            suite.id
+        )));
+    }
+    Ok(())
+}
+
+/// Class 1 and Class 1HF compare every listed component separately (ISO/IEC 15444-4:2024
+/// B.2.4 and B.2.5), so their record IDs end with the component they bind.
+fn validate_component_record_id(
+    suite: &SuiteManifest,
+    id: &str,
+    compliance_class: DecodedPixelComplianceClass,
+    component: u16,
+) -> Result<(), CatalogueError> {
+    if compliance_class == DecodedPixelComplianceClass::Class0 {
+        return Ok(());
+    }
+    let suffix = format!("/component-{component}");
+    let names_component = id.strip_suffix(&suffix).is_some_and(|stem| {
+        stem.rsplit_once('/')
+            .is_some_and(|(_, codestream)| !codestream.is_empty())
+            && stem.matches('/').count() >= 2
+    });
+    if !names_component {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {id} does not end with its component {suffix}",
             suite.id
         )));
     }
@@ -2415,7 +2442,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 21);
+        assert_eq!(suite.revision, 22);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -3354,7 +3381,7 @@ mod tests {
             .decoded_pixel_comparison
             .as_ref()
             .expect("native comparison plan remains present");
-        assert_eq!(decoded.cases.len(), 20);
+        assert_eq!(decoded.cases.len(), 20 + 35 + 17);
         assert_eq!(decoded.choice_groups.len(), 3);
         assert_eq!(decoded.derived_sets.len(), 1);
         assert_eq!(decoded.derived_sets[0].cases.len(), 18);
@@ -3516,14 +3543,17 @@ mod tests {
             )
         {
             let expected = if id.starts_with("annex-c/class0-profile0/p0-") {
-                0
+                (DecodedPixelComplianceClass::Class0, 0)
             } else if id.starts_with("annex-c/class0-profile1/p1-") {
-                1
+                (DecodedPixelComplianceClass::Class0, 1)
+            } else if id.starts_with("annex-c/class1-profile0/p0-") {
+                (DecodedPixelComplianceClass::Class1, 0)
+            } else if id.starts_with("annex-c/class1-profile1/p1-") {
+                (DecodedPixelComplianceClass::Class1, 1)
             } else {
                 panic!("unexpected decoded-pixel record {id}");
             };
-            assert_eq!(class, DecodedPixelComplianceClass::Class0, "{id}");
-            assert_eq!(profile, expected, "{id}");
+            assert_eq!((class, profile), expected, "{id}");
         }
     }
 
@@ -3544,7 +3574,9 @@ mod tests {
         let profile1 = comparison
             .cases
             .iter()
-            .filter(|case| case.profile == 1)
+            .filter(|case| {
+                case.compliance_class == DecodedPixelComplianceClass::Class0 && case.profile == 1
+            })
             .collect::<Vec<_>>();
         assert_eq!(profile1.len(), expected.len());
         for (number, reduction, width, height, peak, mse) in expected {
@@ -3636,27 +3668,188 @@ mod tests {
         );
     }
 
+    /// ISO/IEC 15444-4:2024 Tables C.6 and C.7 (PDF pages 37 and 38): one Class 1 record per
+    /// listed reference component, as (codestream, component, reduction, signed, depth, width,
+    /// height, peak, MSE). Table C.7 has no signedness column; every Profile-1 component is
+    /// unsigned in its SIZ segment and PGX header. Table C.6 prints 149 as the height of
+    /// `c1p0_14-0.pgx`; SIZ, the PGX header and Table C.1's 13 x 13 two-level reduction all give 49.
+    #[allow(clippy::type_complexity)]
+    const CLASS1_EXPECTED: [(u8, &[(&str, u16, u8, bool, u8, u32, u32, u64, f64)]); 2] = [
+        (
+            0,
+            &[
+                ("01", 0, 0, false, 8, 128, 128, 0, 0.0),
+                ("02", 0, 0, false, 8, 64, 126, 0, 0.0),
+                ("03", 0, 0, true, 4, 256, 256, 0, 0.0),
+                ("04", 0, 0, false, 8, 640, 480, 5, 0.776),
+                ("04", 1, 0, false, 8, 640, 480, 4, 0.626),
+                ("04", 2, 0, false, 8, 640, 480, 6, 1.070),
+                ("05", 0, 0, false, 8, 1024, 1024, 2, 0.319),
+                ("05", 1, 0, false, 8, 1024, 1024, 2, 0.323),
+                ("05", 2, 0, false, 8, 512, 512, 2, 0.317),
+                ("05", 3, 0, false, 8, 512, 512, 0, 0.0),
+                ("06", 0, 0, false, 12, 513, 129, 635, 11287.0),
+                ("06", 1, 0, false, 12, 257, 129, 403, 6124.0),
+                ("06", 2, 0, false, 12, 513, 65, 378, 3968.0),
+                ("06", 3, 0, false, 12, 257, 65, 0, 0.0),
+                ("07", 0, 0, true, 12, 2048, 2048, 0, 0.0),
+                ("07", 1, 0, true, 12, 2048, 2048, 0, 0.0),
+                ("07", 2, 0, true, 12, 2048, 2048, 0, 0.0),
+                ("08", 0, 1, true, 12, 257, 1536, 0, 0.0),
+                ("08", 1, 1, true, 12, 257, 1536, 0, 0.0),
+                ("08", 2, 1, true, 12, 257, 1536, 0, 0.0),
+                ("09", 0, 0, false, 8, 17, 37, 0, 0.0),
+                ("10", 0, 0, false, 8, 64, 64, 0, 0.0),
+                ("10", 1, 0, false, 8, 64, 64, 0, 0.0),
+                ("10", 2, 0, false, 8, 64, 64, 0, 0.0),
+                ("11", 0, 0, false, 8, 128, 1, 0, 0.0),
+                ("12", 0, 0, false, 8, 3, 5, 0, 0.0),
+                ("13", 0, 0, false, 8, 1, 1, 0, 0.0),
+                ("13", 1, 0, false, 8, 1, 1, 0, 0.0),
+                ("13", 2, 0, false, 8, 1, 1, 0, 0.0),
+                ("13", 3, 0, false, 8, 1, 1, 0, 0.0),
+                ("14", 0, 0, false, 8, 49, 49, 0, 0.0),
+                ("14", 1, 0, false, 8, 49, 49, 0, 0.0),
+                ("14", 2, 0, false, 8, 49, 49, 0, 0.0),
+                ("15", 0, 0, true, 4, 256, 256, 0, 0.0),
+                ("16", 0, 0, false, 8, 128, 128, 0, 0.0),
+            ],
+        ),
+        (
+            1,
+            &[
+                ("01", 0, 0, false, 8, 61, 99, 0, 0.0),
+                ("02", 0, 0, false, 8, 640, 480, 5, 0.765),
+                ("02", 1, 0, false, 8, 640, 480, 4, 0.616),
+                ("02", 2, 0, false, 8, 640, 480, 6, 1.051),
+                ("03", 0, 0, false, 8, 1024, 1024, 2, 0.311),
+                ("03", 1, 0, false, 8, 1024, 1024, 2, 0.280),
+                ("03", 2, 0, false, 8, 512, 512, 1, 0.267),
+                ("03", 3, 0, false, 8, 512, 512, 0, 0.0),
+                ("04", 0, 0, false, 12, 1024, 1024, 624, 3080.0),
+                ("05", 0, 0, false, 8, 512, 512, 40, 8.458),
+                ("05", 1, 0, false, 8, 512, 512, 40, 9.716),
+                ("05", 2, 0, false, 8, 512, 512, 40, 10.154),
+                ("06", 0, 0, false, 8, 12, 12, 2, 0.600),
+                ("06", 1, 0, false, 8, 12, 12, 2, 0.600),
+                ("06", 2, 0, false, 8, 12, 12, 2, 0.600),
+                ("07", 0, 0, false, 8, 2, 12, 0, 0.0),
+                ("07", 1, 0, false, 8, 8, 12, 0, 0.0),
+            ],
+        ),
+    ];
+
+    #[test]
+    fn records_class1_tables_c6_and_c7_contract() {
+        let (suite, comparison, catalogue) = decoded_fixture();
+        validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("the recorded plan validates");
+        for (profile, rows) in CLASS1_EXPECTED {
+            let recorded = comparison
+                .cases
+                .iter()
+                .filter(|case| {
+                    case.compliance_class == DecodedPixelComplianceClass::Class1
+                        && case.profile == profile
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(recorded.len(), rows.len(), "Class 1 Profile-{profile}");
+            for &(number, component, reduction, signed, depth, width, height, peak, mse) in rows {
+                let id = format!(
+                    "annex-c/class1-profile{profile}/p{profile}-{number}/component-{component}"
+                );
+                let case = recorded
+                    .iter()
+                    .find(|case| case.id == id)
+                    .unwrap_or_else(|| panic!("{id} is recorded"));
+                assert_eq!(
+                    case.input,
+                    format!("files/codestreams_profile{profile}/p{profile}_{number}.j2k")
+                );
+                assert_eq!(
+                    case.reference,
+                    format!(
+                        "files/reference_class1_profile{profile}/c1p{profile}_{number}-{component}.pgx"
+                    )
+                );
+                assert_eq!(case.component, component, "{id}");
+                assert!(!case.output_window, "{id}");
+                assert_eq!((case.output_origin_x, case.output_origin_y), (0, 0), "{id}");
+                assert_eq!(case.resolution_reduction, reduction, "{id}");
+                assert_eq!((case.width, case.height), (width, height), "{id}");
+                assert_eq!((case.bits_per_sample, case.signed), (depth, signed), "{id}");
+                assert_eq!(case.peak_error_limit, peak, "{id}");
+                assert_eq!(
+                    case.mean_squared_error_limit.to_bits(),
+                    mse.to_bits(),
+                    "{id}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn binds_every_class1_reference_in_the_locked_inventory_once() {
+        let (_, comparison, catalogue) = decoded_fixture();
+        let pack = &catalogue.packs[&comparison.pack_id].manifest;
+        for profile in [0_u8, 1] {
+            let directory = format!("files/reference_class1_profile{profile}/");
+            let inventory = pack
+                .assets
+                .iter()
+                .map(|asset| asset.path.as_str())
+                .filter(|path| path.starts_with(&directory))
+                .collect::<BTreeSet<_>>();
+            let mut bound = BTreeMap::<&str, usize>::new();
+            for case in &comparison.cases {
+                if case.compliance_class == DecodedPixelComplianceClass::Class1
+                    && case.profile == profile
+                {
+                    *bound.entry(case.reference.as_str()).or_default() += 1;
+                }
+            }
+            assert_eq!(
+                inventory.len(),
+                [35, 17][usize::from(profile)],
+                "Class 1 Profile-{profile} reference count"
+            );
+            assert_eq!(
+                bound.keys().copied().collect::<BTreeSet<_>>(),
+                inventory,
+                "every Class 1 Profile-{profile} reference is bound"
+            );
+            assert!(bound.values().all(|&count| count == 1));
+        }
+    }
+
     #[test]
     fn admits_class1_records_that_reuse_class0_inputs() {
         let (suite, mut comparison, catalogue) = decoded_fixture();
-        let mut class1 = comparison
+        let input_of = |id: &str| {
+            comparison
+                .cases
+                .iter()
+                .find(|case| case.id == id)
+                .unwrap_or_else(|| panic!("{id} is recorded"))
+                .input
+                .clone()
+        };
+        assert_eq!(
+            input_of("annex-c/class1-profile0/p0-04/component-0"),
+            input_of("annex-c/class0-profile0/p0-04")
+        );
+        assert_eq!(
+            input_of("annex-c/class1-profile1/p1-04/component-0"),
+            "files/codestreams_profile1/p1_04.j2k"
+        );
+
+        let mut repeated = comparison
             .cases
             .iter()
-            .find(|case| case.id == "annex-c/class0-profile0/p0-04")
-            .expect("P0.04 scalar case exists")
+            .find(|case| case.id == "annex-c/class1-profile0/p0-04/component-1")
+            .expect("P0.04 Class 1 component 1 is recorded")
             .clone();
-        class1.id = "annex-c/class1-profile0/p0-04/component-1".to_owned();
-        class1.compliance_class = DecodedPixelComplianceClass::Class1;
-        class1.reference = "files/reference_class1_profile0/c1p0_04-1.pgx".to_owned();
-        class1.component = 1;
-        class1.resolution_reduction = 0;
-        comparison.cases.push(class1.clone());
-        validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
-            .expect("a Class 1 record may reuse a Class 0 input for another component");
-
-        let mut repeated = class1.clone();
-        repeated.id = "annex-c/class1-profile0/p0-04/component-1-again".to_owned();
-        repeated.reference = "files/reference_class1_profile0/c1p0_04-2.pgx".to_owned();
+        repeated.id = "annex-c/class1-profile0/p0-04-again/component-1".to_owned();
         comparison.cases.push(repeated);
         let error = validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
             .expect_err("one class cannot bind an input component twice");
@@ -3665,6 +3858,36 @@ mod tests {
                 .to_string()
                 .contains("for one compliance class and component")
         );
+    }
+
+    #[test]
+    fn rejects_class1_records_whose_id_does_not_name_their_component() {
+        let (suite, base, catalogue) = decoded_fixture();
+        for (id, component) in [
+            ("annex-c/class1-profile0/p0-04/component-2", 1),
+            ("annex-c/class1-profile0/p0-04/component-01", 1),
+            ("annex-c/class1-profile0/p0-04", 1),
+            ("annex-c/class1-profile0/component-1", 1),
+            ("annex-c/class1-profile0/p0-04/c1", 1),
+        ] {
+            let mut comparison = base.clone();
+            let case = comparison
+                .cases
+                .iter_mut()
+                .find(|case| case.id == "annex-c/class1-profile0/p0-04/component-1")
+                .expect("P0.04 Class 1 component 1 is recorded");
+            case.id = id.to_owned();
+            case.component = component;
+            let error =
+                validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+                    .expect_err("Class 1 ID must end with its component");
+            assert!(
+                error
+                    .to_string()
+                    .contains("does not end with its component"),
+                "{id}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -3743,15 +3966,24 @@ mod tests {
             },
             "component other than the first for Class 0",
         );
+        let p1_04 = |comparison: &mut crate::model::DecodedPixelComparisonPlan| -> usize {
+            comparison
+                .choice_groups
+                .iter()
+                .position(|group| group.id == "annex-c/class0-profile1/p1-04")
+                .expect("P1.04 exists")
+        };
         reject(
             &|comparison| {
-                comparison.choice_groups[2].alternatives[1].component = 1;
+                let index = p1_04(comparison);
+                comparison.choice_groups[index].alternatives[1].component = 1;
             },
             "component other than the first for Class 0",
         );
         reject(
             &|comparison| {
-                let group = &mut comparison.choice_groups[2];
+                let index = p1_04(comparison);
+                let group = &mut comparison.choice_groups[index];
                 group.compliance_class = DecodedPixelComplianceClass::Class1;
                 group.id = "annex-c/class1-profile1/p1-04".to_owned();
             },
@@ -3761,7 +3993,7 @@ mod tests {
             &|comparison| {
                 let index = p1_01(comparison);
                 let mut moved = comparison.cases[index].clone();
-                moved.id = "annex-c/class1-profile0/p1-01".to_owned();
+                moved.id = "annex-c/class1-profile0/p1-01/component-0".to_owned();
                 moved.compliance_class = DecodedPixelComplianceClass::Class1;
                 moved.profile = 0;
                 moved.reference = "files/reference_class1_profile1/c1p1_01-0.pgx".to_owned();
