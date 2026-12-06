@@ -175,12 +175,24 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "id", "input", "reference", "component", "resolution_reduction",
-              "width", "height", "bits_per_sample", "signed",
+              "id", "compliance_class", "profile", "input", "reference", "component",
+              "resolution_reduction", "width", "height", "bits_per_sample", "signed",
               "peak_error_limit", "mean_squared_error_limit"
+            ],
+            "allOf": [
+              {
+                "if": { "properties": { "compliance_class": { "const": "0" } } },
+                "then": { "properties": { "component": { "const": 0 } } }
+              },
+              {
+                "if": { "properties": { "compliance_class": { "const": "1HF" } } },
+                "then": { "properties": { "profile": { "const": 1 } } }
+              }
             ],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*[a-z0-9]$" },
+              "compliance_class": { "enum": ["0", "1", "1HF"] },
+              "profile": { "enum": [0, 1] },
               "input": { "type": "string", "minLength": 1 },
               "reference": { "type": "string", "minLength": 1 },
               "component": { "type": "integer", "minimum": 0, "maximum": 65535 },
@@ -202,9 +214,14 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "input", "minimum_passing_alternatives", "alternatives"],
+            "required": [
+              "id", "compliance_class", "profile", "input",
+              "minimum_passing_alternatives", "alternatives"
+            ],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*[a-z0-9]$" },
+              "compliance_class": { "const": "0" },
+              "profile": { "enum": [0, 1] },
               "input": { "type": "string", "minLength": 1 },
               "minimum_passing_alternatives": { "type": "integer", "minimum": 1, "maximum": 65535 },
               "alternatives": {
@@ -221,8 +238,8 @@
                   "properties": {
                     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*[a-z0-9]$" },
                     "reference": { "type": "string", "minLength": 1 },
-                    "component": { "type": "integer", "minimum": 0, "maximum": 65535 },
-                    "resolution_reduction": { "enum": [0, 1] },
+                    "component": { "const": 0 },
+                    "resolution_reduction": { "enum": [0, 1, 2, 3, 4, 5] },
                     "output_origin_x": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
                     "output_origin_y": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
                     "width": { "type": "integer", "minimum": 1 },

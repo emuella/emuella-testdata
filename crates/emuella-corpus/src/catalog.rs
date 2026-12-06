@@ -1,8 +1,8 @@
 use crate::model::{
-    AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelDerivedSetCodingMode,
-    DecodedPixelDerivedSetId, DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep,
-    InspectionExpectation, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
-    ReviewState, SuiteManifest,
+    AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelComplianceClass,
+    DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId, DecodedPixelDerivedSetSelection,
+    DecodedPixelNormalisationStep, InspectionExpectation, PackKind, PackManifest,
+    RenderedColourSpace, RenderedReferenceLayout, ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -885,7 +885,7 @@ fn validate_decoded_pixel_comparison_plan(
         .map(|asset| (asset.path.as_str(), asset))
         .collect::<BTreeMap<_, _>>();
     let mut case_ids = BTreeSet::new();
-    let mut input_paths = BTreeSet::new();
+    let mut inputs = DecodedInputRegistry::default();
     let mut reference_paths = BTreeSet::new();
     for case in &comparison.cases {
         validate_id("decoded-pixel case", &case.id)?;
@@ -895,6 +895,7 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id, case.id
             )));
         }
+        validate_conformance_point(suite, &case.id, case.compliance_class, case.profile)?;
         validate_relative_path("decoded-pixel input", &case.input)?;
         validate_relative_path("decoded-pixel reference", &case.reference)?;
         if case.input == case.reference {
@@ -903,12 +904,14 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id, case.id
             )));
         }
-        if !input_paths.insert(case.input.as_str()) {
-            return Err(CatalogueError::message(format!(
-                "suite {} repeats decoded-pixel input {}",
-                suite.id, case.input
-            )));
-        }
+        validate_class0_component(suite, &case.id, case.compliance_class, case.component)?;
+        inputs.register(
+            suite,
+            &case.input,
+            case.compliance_class,
+            case.profile,
+            case.component,
+        )?;
         let input = inventory.get(case.input.as_str()).ok_or_else(|| {
             CatalogueError::message(format!(
                 "suite {} decoded-pixel case {} input is absent from the locked inventory",
@@ -963,13 +966,22 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id, group.id
             )));
         }
-        validate_relative_path("decoded-pixel input", &group.input)?;
-        if !input_paths.insert(group.input.as_str()) {
+        validate_conformance_point(suite, &group.id, group.compliance_class, group.profile)?;
+        // Alternative references are defined only for Cclass 0 (ISO/IEC 15444-4:2024 B.2.2 and B.2.5).
+        if group.compliance_class != DecodedPixelComplianceClass::Class0 {
             return Err(CatalogueError::message(format!(
-                "suite {} repeats decoded-pixel input {}",
-                suite.id, group.input
+                "suite {} decoded-pixel group {} is not a Class 0 alternative-reference group",
+                suite.id, group.id
             )));
         }
+        validate_relative_path("decoded-pixel input", &group.input)?;
+        inputs.register(
+            suite,
+            &group.input,
+            group.compliance_class,
+            group.profile,
+            0,
+        )?;
         let input = inventory.get(group.input.as_str()).ok_or_else(|| {
             CatalogueError::message(format!(
                 "suite {} decoded-pixel group {} input is absent from the locked inventory",
@@ -1005,6 +1017,12 @@ fn validate_decoded_pixel_comparison_plan(
                 )));
             }
             validate_relative_path("decoded-pixel reference", &alternative.reference)?;
+            validate_class0_component(
+                suite,
+                &group.id,
+                group.compliance_class,
+                alternative.component,
+            )?;
             if group.input == alternative.reference {
                 return Err(CatalogueError::message(format!(
                     "suite {} decoded-pixel group {} uses one path as input and reference",
@@ -1035,7 +1053,7 @@ fn validate_decoded_pixel_comparison_plan(
                     suite.id, group.id, alternative.id
                 )));
             }
-            if alternative.resolution_reduction > 1
+            if alternative.resolution_reduction > 5
                 || alternative.width == 0
                 || alternative.height == 0
                 || !(1..=32).contains(&alternative.bits_per_sample)
@@ -1196,7 +1214,7 @@ fn validate_decoded_pixel_comparison_plan(
                     )));
                 }
                 previous_b_magb = Some(variant.b_magb);
-                if !input_paths.insert(variant.input.as_str()) {
+                if !inputs.paths.insert(variant.input.as_str()) {
                     return Err(CatalogueError::message(format!(
                         "suite {} repeats decoded-pixel input {}",
                         suite.id, variant.input
@@ -1283,6 +1301,78 @@ fn validate_decoded_pixel_comparison_plan(
                 }
             }
         }
+    }
+    Ok(())
+}
+
+/// Native comparison inputs, keyed so one codestream can serve several classes and components.
+#[derive(Default)]
+struct DecodedInputRegistry<'a> {
+    paths: BTreeSet<&'a str>,
+    profiles: BTreeMap<&'a str, u8>,
+    keys: BTreeSet<(DecodedPixelComplianceClass, &'a str, u16)>,
+}
+
+impl<'a> DecodedInputRegistry<'a> {
+    fn register(
+        &mut self,
+        suite: &SuiteManifest,
+        input: &'a str,
+        compliance_class: DecodedPixelComplianceClass,
+        profile: u8,
+        component: u16,
+    ) -> Result<(), CatalogueError> {
+        self.paths.insert(input);
+        if *self.profiles.entry(input).or_insert(profile) != profile {
+            return Err(CatalogueError::message(format!(
+                "suite {} assigns decoded-pixel input {input} to more than one profile",
+                suite.id
+            )));
+        }
+        if !self.keys.insert((compliance_class, input, component)) {
+            return Err(CatalogueError::message(format!(
+                "suite {} repeats decoded-pixel input {input} for one compliance class and component",
+                suite.id
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// ISO/IEC 15444-4:2024 C.2 defines Profile-0 and Profile-1 test suites for Class 0 and
+/// Class 1, and C.2.5 defines Class 1HF at Profile 1 only. Record IDs name that point.
+fn validate_conformance_point(
+    suite: &SuiteManifest,
+    id: &str,
+    compliance_class: DecodedPixelComplianceClass,
+    profile: u8,
+) -> Result<(), CatalogueError> {
+    let defined = match compliance_class {
+        DecodedPixelComplianceClass::Class0 | DecodedPixelComplianceClass::Class1 => profile <= 1,
+        DecodedPixelComplianceClass::Class1Hf => profile == 1,
+    };
+    let prefix = format!("annex-c/{}/", compliance_class.conformance_point(profile));
+    if !defined || id.strip_prefix(&prefix).is_none_or(str::is_empty) {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {id} does not identify a defined Part 4 compliance class and profile",
+            suite.id
+        )));
+    }
+    Ok(())
+}
+
+/// Cclass 0 decodes only the first codestream component (ISO/IEC 15444-4:2024 B.2.5).
+fn validate_class0_component(
+    suite: &SuiteManifest,
+    id: &str,
+    compliance_class: DecodedPixelComplianceClass,
+    component: u16,
+) -> Result<(), CatalogueError> {
+    if compliance_class == DecodedPixelComplianceClass::Class0 && component != 0 {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {id} selects a component other than the first for Class 0",
+            suite.id
+        )));
     }
     Ok(())
 }
@@ -2325,7 +2415,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 20);
+        assert_eq!(suite.revision, 21);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -3264,8 +3354,8 @@ mod tests {
             .decoded_pixel_comparison
             .as_ref()
             .expect("native comparison plan remains present");
-        assert_eq!(decoded.cases.len(), 14);
-        assert_eq!(decoded.choice_groups.len(), 2);
+        assert_eq!(decoded.cases.len(), 20);
+        assert_eq!(decoded.choice_groups.len(), 3);
         assert_eq!(decoded.derived_sets.len(), 1);
         assert_eq!(decoded.derived_sets[0].cases.len(), 18);
         validate_decoded_pixel_comparison_plan(&suite, decoded, &catalogue.packs)
@@ -3356,9 +3446,12 @@ mod tests {
             .decoded_pixel_comparison
             .clone()
             .expect("comparison plan exists");
-        comparison.choice_groups[0].alternatives[0].resolution_reduction = 2;
+        comparison.choice_groups[0].alternatives[0].resolution_reduction = 5;
+        validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("choice alternatives admit five reduction levels");
+        comparison.choice_groups[0].alternatives[0].resolution_reduction = 6;
         let error = validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
-            .expect_err("choice alternatives remain bounded to P0.03 reductions");
+            .expect_err("choice alternatives remain bounded to five reduction levels");
         assert!(error.to_string().contains("unsupported geometry"));
 
         let mut comparison = suite
@@ -3386,6 +3479,327 @@ mod tests {
                 .to_string()
                 .contains("repeats decoded-pixel reference")
         );
+    }
+
+    fn decoded_fixture() -> (
+        SuiteManifest,
+        crate::model::DecodedPixelComparisonPlan,
+        Catalogue,
+    ) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let catalogue = Catalogue::open(root).expect("repository catalogue opens");
+        let suite = catalogue
+            .suites
+            .get("layer2/conformance-jpeg-2000")
+            .expect("comparison suite exists")
+            .manifest
+            .clone();
+        let comparison = suite
+            .decoded_pixel_comparison
+            .clone()
+            .expect("comparison plan exists");
+        (suite, comparison, catalogue)
+    }
+
+    #[test]
+    fn records_every_case_with_its_compliance_class_and_profile() {
+        let (_, comparison, _) = decoded_fixture();
+        for (id, class, profile) in comparison
+            .cases
+            .iter()
+            .map(|case| (&case.id, case.compliance_class, case.profile))
+            .chain(
+                comparison
+                    .choice_groups
+                    .iter()
+                    .map(|group| (&group.id, group.compliance_class, group.profile)),
+            )
+        {
+            let expected = if id.starts_with("annex-c/class0-profile0/p0-") {
+                0
+            } else if id.starts_with("annex-c/class0-profile1/p1-") {
+                1
+            } else {
+                panic!("unexpected decoded-pixel record {id}");
+            };
+            assert_eq!(class, DecodedPixelComplianceClass::Class0, "{id}");
+            assert_eq!(profile, expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn records_class0_profile1_table_c4_contract() {
+        let (_, comparison, _) = decoded_fixture();
+        // ISO/IEC 15444-4:2024 Table C.4: codestream, reference, reduction, width,
+        // height, peak and MSE. Signedness is not tabulated; each codestream's SIZ
+        // and PGX header declare unsigned 8-bit-referenced component zero.
+        let expected = [
+            ("01", 0, 61, 99, 0, 0.0),
+            ("02", 3, 80, 60, 35, 74.0),
+            ("03", 3, 128, 128, 28, 18.8),
+            ("05", 4, 32, 32, 128, 16384.0),
+            ("06", 1, 6, 6, 128, 16384.0),
+            ("07", 0, 2, 12, 0, 0.0),
+        ];
+        let profile1 = comparison
+            .cases
+            .iter()
+            .filter(|case| case.profile == 1)
+            .collect::<Vec<_>>();
+        assert_eq!(profile1.len(), expected.len());
+        for (number, reduction, width, height, peak, mse) in expected {
+            let id = format!("annex-c/class0-profile1/p1-{number}");
+            let case = profile1
+                .iter()
+                .find(|case| case.id == id)
+                .unwrap_or_else(|| panic!("{id} is recorded"));
+            assert_eq!(case.compliance_class, DecodedPixelComplianceClass::Class0);
+            assert_eq!(
+                case.input,
+                format!("files/codestreams_profile1/p1_{number}.j2k")
+            );
+            assert_eq!(
+                case.reference,
+                format!("files/reference_class0_profile1/c0p1_{number}.pgx")
+            );
+            assert_eq!(case.component, 0);
+            assert!(!case.output_window);
+            assert_eq!((case.output_origin_x, case.output_origin_y), (0, 0));
+            assert_eq!(case.resolution_reduction, reduction);
+            assert_eq!((case.width, case.height), (width, height));
+            assert_eq!((case.bits_per_sample, case.signed), (8, false));
+            assert_eq!(case.peak_error_limit, peak);
+            assert_eq!(case.mean_squared_error_limit.to_bits(), f64::to_bits(mse));
+        }
+
+        let group = comparison
+            .choice_groups
+            .iter()
+            .find(|group| group.id == "annex-c/class0-profile1/p1-04")
+            .expect("P1.04 choice group is recorded");
+        assert_eq!(group.compliance_class, DecodedPixelComplianceClass::Class0);
+        assert_eq!(group.profile, 1);
+        assert_eq!(group.input, "files/codestreams_profile1/p1_04.j2k");
+        assert_eq!(group.minimum_passing_alternatives, 1);
+        let alternatives = group
+            .alternatives
+            .iter()
+            .map(|alternative| {
+                (
+                    alternative.id.as_str(),
+                    alternative.reference.as_str(),
+                    alternative.component,
+                    alternative.resolution_reduction,
+                    alternative.output_origin_x,
+                    alternative.output_origin_y,
+                    alternative.width,
+                    alternative.height,
+                    alternative.bits_per_sample,
+                    alternative.signed,
+                    alternative.peak_error_limit,
+                    alternative.mean_squared_error_limit.to_bits(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            alternatives,
+            [
+                (
+                    "full-resolution-window",
+                    "files/reference_class0_profile1/c0p1_04r0.pgx",
+                    0,
+                    0,
+                    0,
+                    0,
+                    128,
+                    128,
+                    8,
+                    false,
+                    2,
+                    0.55_f64.to_bits(),
+                ),
+                (
+                    "three-level-reduced",
+                    "files/reference_class0_profile1/c0p1_04r3.pgx",
+                    0,
+                    3,
+                    0,
+                    0,
+                    128,
+                    128,
+                    8,
+                    false,
+                    128,
+                    2042.0_f64.to_bits(),
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn admits_class1_records_that_reuse_class0_inputs() {
+        let (suite, mut comparison, catalogue) = decoded_fixture();
+        let mut class1 = comparison
+            .cases
+            .iter()
+            .find(|case| case.id == "annex-c/class0-profile0/p0-04")
+            .expect("P0.04 scalar case exists")
+            .clone();
+        class1.id = "annex-c/class1-profile0/p0-04/component-1".to_owned();
+        class1.compliance_class = DecodedPixelComplianceClass::Class1;
+        class1.reference = "files/reference_class1_profile0/c1p0_04-1.pgx".to_owned();
+        class1.component = 1;
+        class1.resolution_reduction = 0;
+        comparison.cases.push(class1.clone());
+        validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("a Class 1 record may reuse a Class 0 input for another component");
+
+        let mut repeated = class1.clone();
+        repeated.id = "annex-c/class1-profile0/p0-04/component-1-again".to_owned();
+        repeated.reference = "files/reference_class1_profile0/c1p0_04-2.pgx".to_owned();
+        comparison.cases.push(repeated);
+        let error = validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect_err("one class cannot bind an input component twice");
+        assert!(
+            error
+                .to_string()
+                .contains("for one compliance class and component")
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_compliance_class_and_profile_identities() {
+        let (suite, base, catalogue) = decoded_fixture();
+        let reject = |update: &dyn Fn(&mut crate::model::DecodedPixelComparisonPlan),
+                      expected: &str| {
+            let mut comparison = base.clone();
+            update(&mut comparison);
+            let error =
+                validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+                    .expect_err("malformed identity must fail");
+            assert!(
+                error.to_string().contains(expected),
+                "{error} does not contain {expected}"
+            );
+        };
+        let p1_01 = |comparison: &mut crate::model::DecodedPixelComparisonPlan| -> usize {
+            comparison
+                .cases
+                .iter()
+                .position(|case| case.id == "annex-c/class0-profile1/p1-01")
+                .expect("P1.01 exists")
+        };
+        let undefined = "does not identify a defined Part 4 compliance class and profile";
+
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].profile = 0;
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].compliance_class = DecodedPixelComplianceClass::Class1;
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].profile = 2;
+                comparison.cases[index].id = "annex-c/class0-profile2/p1-01".to_owned();
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].compliance_class = DecodedPixelComplianceClass::Class1Hf;
+                comparison.cases[index].profile = 0;
+                comparison.cases[index].id = "annex-c/class1hf-profile0/p1-01".to_owned();
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].id = "annex-c/class0-profile1".to_owned();
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].id = "class0-profile1/p1-01".to_owned();
+            },
+            undefined,
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                comparison.cases[index].component = 1;
+            },
+            "component other than the first for Class 0",
+        );
+        reject(
+            &|comparison| {
+                comparison.choice_groups[2].alternatives[1].component = 1;
+            },
+            "component other than the first for Class 0",
+        );
+        reject(
+            &|comparison| {
+                let group = &mut comparison.choice_groups[2];
+                group.compliance_class = DecodedPixelComplianceClass::Class1;
+                group.id = "annex-c/class1-profile1/p1-04".to_owned();
+            },
+            "is not a Class 0 alternative-reference group",
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                let mut moved = comparison.cases[index].clone();
+                moved.id = "annex-c/class1-profile0/p1-01".to_owned();
+                moved.compliance_class = DecodedPixelComplianceClass::Class1;
+                moved.profile = 0;
+                moved.reference = "files/reference_class1_profile1/c1p1_01-0.pgx".to_owned();
+                comparison.cases.push(moved);
+            },
+            "to more than one profile",
+        );
+        reject(
+            &|comparison| {
+                let index = p1_01(comparison);
+                let mut repeated = comparison.cases[index].clone();
+                repeated.id = "annex-c/class0-profile1/p1-01-again".to_owned();
+                repeated.reference = "files/reference_class1_profile1/c1p1_01-0.pgx".to_owned();
+                comparison.cases.push(repeated);
+            },
+            "for one compliance class and component",
+        );
+    }
+
+    #[test]
+    fn decoded_identity_fields_reject_unknown_values_during_deserialisation() {
+        let suite = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../suites/conformance-jpeg-2000.toml"),
+        )
+        .expect("suite is readable");
+        let first = "compliance_class = \"0\"\nprofile = 0\n";
+        assert!(suite.contains(first));
+        for replacement in [
+            "compliance_class = 0\nprofile = 0\n",
+            "compliance_class = \"2\"\nprofile = 0\n",
+            "compliance_class = \"1hf\"\nprofile = 0\n",
+            "profile = 0\n",
+            "compliance_class = \"0\"\n",
+        ] {
+            let invalid = suite.replacen(first, replacement, 1);
+            toml::from_str::<SuiteManifest>(&invalid)
+                .expect_err("invalid decoded identity must not deserialise");
+        }
     }
 
     #[test]

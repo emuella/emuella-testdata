@@ -431,10 +431,35 @@ pub struct DecodedPixelDerivedSetAlternativeLimits {
     pub mean_squared_error_limit: f64,
 }
 
+/// ISO/IEC 15444-4 decoder compliance class (Cclass) of a native comparison.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum DecodedPixelComplianceClass {
+    #[serde(rename = "0")]
+    Class0,
+    #[serde(rename = "1")]
+    Class1,
+    #[serde(rename = "1HF")]
+    Class1Hf,
+}
+
+impl DecodedPixelComplianceClass {
+    /// Case-ID segment naming this class and `profile`, such as `class1hf-profile1`.
+    pub fn conformance_point(self, profile: u8) -> String {
+        let class = match self {
+            Self::Class0 => "class0",
+            Self::Class1 => "class1",
+            Self::Class1Hf => "class1hf",
+        };
+        format!("{class}-profile{profile}")
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DecodedPixelComparisonCase {
     pub id: String,
+    pub compliance_class: DecodedPixelComplianceClass,
+    pub profile: u8,
     pub input: String,
     pub reference: String,
     pub component: u16,
@@ -457,6 +482,8 @@ pub struct DecodedPixelComparisonCase {
 #[serde(deny_unknown_fields)]
 pub struct DecodedPixelComparisonChoiceGroup {
     pub id: String,
+    pub compliance_class: DecodedPixelComplianceClass,
+    pub profile: u8,
     pub input: String,
     pub minimum_passing_alternatives: u16,
     pub alternatives: Vec<DecodedPixelComparisonAlternative>,

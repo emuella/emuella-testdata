@@ -1,6 +1,6 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 20
+revision = 21
 name = "JPEG 2000 and HTJ2K decoder conformance"
 description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
 layer = 2
@@ -88,7 +88,7 @@ peak_error_limit = 4
 [decoded_pixel_comparison]
 pack_id = "jpeg-2000/conformance"
 standard = "ISO/IEC 15444-4:2024"
-clauses = ["B.2", "B.2.2", "B.2.3", "B.2.4", "B.2.5", "C.2.1", "C.2.1.1", "C.2.1.2", "C.2.1.3", "Table C.1", "Table C.1bis"]
+clauses = ["B.2", "B.2.2", "B.2.3", "B.2.4", "B.2.5", "C.2.1", "C.2.1.1", "C.2.1.2", "C.2.1.3", "Table C.1", "Table C.1bis", "C.2.2", "C.2.2.1", "C.2.2.2", "C.2.2.3", "Table C.4"]
 retrieval_commit = "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
 
 [decoded_pixel_comparison.output_normalisation]
@@ -109,6 +109,8 @@ order_independent = [
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-01"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_01.j2k"
 reference = "files/reference_class0_profile0/c0p0_01.pgx"
 component = 0
@@ -122,6 +124,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.choice_groups]]
 id = "annex-c/class0-profile0/p0-03"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_03.j2k"
 minimum_passing_alternatives = 1
 
@@ -155,6 +159,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-04"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_04.j2k"
 reference = "files/reference_class0_profile0/c0p0_04.pgx"
 component = 0
@@ -168,6 +174,8 @@ mean_squared_error_limit = 55.8
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-05"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_05.j2k"
 reference = "files/reference_class0_profile0/c0p0_05.pgx"
 component = 0
@@ -181,6 +189,8 @@ mean_squared_error_limit = 68.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-06"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_06.j2k"
 reference = "files/reference_class0_profile0/c0p0_06.pgx"
 component = 0
@@ -194,6 +204,8 @@ mean_squared_error_limit = 743.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-07"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_07.j2k"
 reference = "files/reference_class0_profile0/c0p0_07.pgx"
 component = 0
@@ -210,6 +222,8 @@ mean_squared_error_limit = 0.34
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-08"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_08.j2k"
 reference = "files/reference_class0_profile0/c0p0_08.pgx"
 component = 0
@@ -223,6 +237,8 @@ mean_squared_error_limit = 6.72
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-02"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_02.j2k"
 reference = "files/reference_class0_profile0/c0p0_02.pgx"
 component = 0
@@ -236,6 +252,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-09"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_09.j2k"
 reference = "files/reference_class0_profile0/c0p0_09.pgx"
 component = 0
@@ -249,6 +267,8 @@ mean_squared_error_limit = 1.47
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-10"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_10.j2k"
 reference = "files/reference_class0_profile0/c0p0_10.pgx"
 component = 0
@@ -262,6 +282,8 @@ mean_squared_error_limit = 2.84
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-11"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_11.j2k"
 reference = "files/reference_class0_profile0/c0p0_11.pgx"
 component = 0
@@ -275,6 +297,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-12"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_12.j2k"
 reference = "files/reference_class0_profile0/c0p0_12.pgx"
 component = 0
@@ -288,6 +312,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-13"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_13.j2k"
 reference = "files/reference_class0_profile0/c0p0_13.pgx"
 component = 0
@@ -301,6 +327,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-14"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_14.j2k"
 reference = "files/reference_class0_profile0/c0p0_14.pgx"
 component = 0
@@ -314,6 +342,8 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.choice_groups]]
 id = "annex-c/class0-profile0/p0-15"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_15.j2k"
 minimum_passing_alternatives = 1
 
@@ -347,12 +377,139 @@ mean_squared_error_limit = 0.0
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class0-profile0/p0-16"
+compliance_class = "0"
+profile = 0
 input = "files/codestreams_profile0/p0_16.j2k"
 reference = "files/reference_class0_profile0/c0p0_16.pgx"
 component = 0
 resolution_reduction = 0
 width = 128
 height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-01"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_01.j2k"
+reference = "files/reference_class0_profile1/c0p1_01.pgx"
+component = 0
+resolution_reduction = 0
+width = 61
+height = 99
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-02"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_02.j2k"
+reference = "files/reference_class0_profile1/c0p1_02.pgx"
+component = 0
+resolution_reduction = 3
+width = 80
+height = 60
+bits_per_sample = 8
+signed = false
+peak_error_limit = 35
+mean_squared_error_limit = 74.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-03"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_03.j2k"
+reference = "files/reference_class0_profile1/c0p1_03.pgx"
+component = 0
+resolution_reduction = 3
+width = 128
+height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 28
+mean_squared_error_limit = 18.8
+
+[[decoded_pixel_comparison.choice_groups]]
+id = "annex-c/class0-profile1/p1-04"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_04.j2k"
+minimum_passing_alternatives = 1
+
+[[decoded_pixel_comparison.choice_groups.alternatives]]
+id = "full-resolution-window"
+reference = "files/reference_class0_profile1/c0p1_04r0.pgx"
+component = 0
+resolution_reduction = 0
+output_origin_x = 0
+output_origin_y = 0
+width = 128
+height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.55
+
+[[decoded_pixel_comparison.choice_groups.alternatives]]
+id = "three-level-reduced"
+reference = "files/reference_class0_profile1/c0p1_04r3.pgx"
+component = 0
+resolution_reduction = 3
+output_origin_x = 0
+output_origin_y = 0
+width = 128
+height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 128
+mean_squared_error_limit = 2042.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-05"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_05.j2k"
+reference = "files/reference_class0_profile1/c0p1_05.pgx"
+component = 0
+resolution_reduction = 4
+width = 32
+height = 32
+bits_per_sample = 8
+signed = false
+peak_error_limit = 128
+mean_squared_error_limit = 16384.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-06"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_06.j2k"
+reference = "files/reference_class0_profile1/c0p1_06.pgx"
+component = 0
+resolution_reduction = 1
+width = 6
+height = 6
+bits_per_sample = 8
+signed = false
+peak_error_limit = 128
+mean_squared_error_limit = 16384.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class0-profile1/p1-07"
+compliance_class = "0"
+profile = 1
+input = "files/codestreams_profile1/p1_07.j2k"
+reference = "files/reference_class0_profile1/c0p1_07.pgx"
+component = 0
+resolution_reduction = 0
+width = 2
+height = 12
 bits_per_sample = 8
 signed = false
 peak_error_limit = 0
