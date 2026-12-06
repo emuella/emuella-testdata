@@ -41,7 +41,10 @@ matching `annex-c/class<class>-profile<profile>/` segment, written in lowercase
 or file names. A Profile-1 claim at Class 0 or Class 1 also requires every
 Profile-0 record at the same class (ISO/IEC 15444-4:2024 C.2.2.1 and C.2.4.1).
 Class 1HF is defined only at Profile 1. Class 0 records compare only
-component 0, the first codestream component (B.2.5). One codestream may appear
+component 0, the first codestream component (B.2.5). Class 1 and Class 1HF
+records bind one listed reference component each, and their IDs end with
+`/component-<component>`; a claim at that class requires every record for each
+codestream to pass (B.2.4 and B.2.5). One codestream may appear
 in several classes, and in several Class 1 or Class 1HF records for different
 components, but belongs to one profile and to at most one record per class and
 component. Validate both paths against the locked inventory
@@ -114,8 +117,8 @@ The DS0 contract is based on ISO/IEC 15444-4:2024 | ITU-T T.803 (V3), B.2 and
 B.2.2 to B.2.5 (PDF pages 24 to 26), C.2.1 and Tables C.1 and C.1bis (PDF pages
 31 and 32), at retrieval revision
 `725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7` and reviewed bundle revision
-`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. DS1, Class 1, Class 1HF, and
-Annex G remain outside this contract.
+`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. DS1, Class 1HF, and Annex G
+remain outside this contract.
 
 The Class 0 Profile-1 records (P1.01 to P1.07) transcribe C.2.2, C.2.2.1 to
 C.2.2.3 and Table C.4 (PDF pages 35 and 36) at the same retrieval revision,
@@ -124,6 +127,22 @@ has no signedness column; each record's `signed = false` is the component-zero
 signedness that the codestream SIZ segment and PGX header both declare. Only
 P1.04's full-resolution reference is an upper-left output window; every other
 Profile-1 reference covers component zero's whole extent at its reduction.
+
+The Class 1 records transcribe C.2.3 to C.2.3.3 and Table C.6 (Profile 0, 35
+references, PDF pages 36 and 37) and C.2.4 to C.2.4.3 and Table C.7 (Profile 1,
+17 references, PDF page 38) at the same retrieval revision. Each record binds
+exactly one listed reference component, and every Class 1 reference in the
+locked inventory is bound once. A Class 1 component is the decoded image
+component with that index, including any inverse ICT or RCT the codestream
+signals: the first-component recovery of B.2.3.1.2 is for Class 0 only, and a
+decoder may produce components that are not listed (C.2.3.2). Every Class 1
+reference covers its component's whole extent at the stated reduction, so no
+Class 1 record is windowed; only P0.08 is reduced, by one level. Table C.7 has
+no signedness column, and each Profile-1 record's `signed = false` is the
+component signedness both the SIZ segment and the PGX header declare. Table
+C.6 prints a height of 149 for `c1p0_14-0.pgx`; the record uses 49, which the
+codestream SIZ segment, the PGX header and Table C.1's 13 x 13 two-level
+reduction of the same component all give.
 
 Do not embed external files with `include_bytes!`, copy them into crate test
 directories, or make a test-data repository a Cargo dependency. The harness

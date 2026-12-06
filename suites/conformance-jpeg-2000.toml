@@ -1,6 +1,6 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 21
+revision = 22
 name = "JPEG 2000 and HTJ2K decoder conformance"
 description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
 layer = 2
@@ -88,7 +88,7 @@ peak_error_limit = 4
 [decoded_pixel_comparison]
 pack_id = "jpeg-2000/conformance"
 standard = "ISO/IEC 15444-4:2024"
-clauses = ["B.2", "B.2.2", "B.2.3", "B.2.4", "B.2.5", "C.2.1", "C.2.1.1", "C.2.1.2", "C.2.1.3", "Table C.1", "Table C.1bis", "C.2.2", "C.2.2.1", "C.2.2.2", "C.2.2.3", "Table C.4"]
+clauses = ["B.2", "B.2.2", "B.2.3", "B.2.4", "B.2.5", "C.2", "C.2.1", "C.2.1.1", "C.2.1.2", "C.2.1.3", "Table C.1", "Table C.1bis", "C.2.2", "C.2.2.1", "C.2.2.2", "C.2.2.3", "Table C.4", "C.2.3", "C.2.3.1", "C.2.3.2", "C.2.3.3", "Table C.6", "C.2.4", "C.2.4.1", "C.2.4.2", "C.2.4.3", "Table C.7"]
 retrieval_commit = "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
 
 [decoded_pixel_comparison.output_normalisation]
@@ -514,6 +514,787 @@ bits_per_sample = 8
 signed = false
 peak_error_limit = 0
 mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-01/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_01.j2k"
+reference = "files/reference_class1_profile0/c1p0_01-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 128
+height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-02/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_02.j2k"
+reference = "files/reference_class1_profile0/c1p0_02-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 64
+height = 126
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-03/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_03.j2k"
+reference = "files/reference_class1_profile0/c1p0_03-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 256
+height = 256
+bits_per_sample = 4
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-04/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_04.j2k"
+reference = "files/reference_class1_profile0/c1p0_04-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 5
+mean_squared_error_limit = 0.776
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-04/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_04.j2k"
+reference = "files/reference_class1_profile0/c1p0_04-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 4
+mean_squared_error_limit = 0.626
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-04/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_04.j2k"
+reference = "files/reference_class1_profile0/c1p0_04-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 6
+mean_squared_error_limit = 1.07
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-05/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_05.j2k"
+reference = "files/reference_class1_profile0/c1p0_05-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 1024
+height = 1024
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.319
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-05/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_05.j2k"
+reference = "files/reference_class1_profile0/c1p0_05-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 1024
+height = 1024
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.323
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-05/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_05.j2k"
+reference = "files/reference_class1_profile0/c1p0_05-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.317
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-05/component-3"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_05.j2k"
+reference = "files/reference_class1_profile0/c1p0_05-3.pgx"
+component = 3
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-06/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_06.j2k"
+reference = "files/reference_class1_profile0/c1p0_06-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 513
+height = 129
+bits_per_sample = 12
+signed = false
+peak_error_limit = 635
+mean_squared_error_limit = 11287.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-06/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_06.j2k"
+reference = "files/reference_class1_profile0/c1p0_06-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 257
+height = 129
+bits_per_sample = 12
+signed = false
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-06/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_06.j2k"
+reference = "files/reference_class1_profile0/c1p0_06-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 513
+height = 65
+bits_per_sample = 12
+signed = false
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-06/component-3"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_06.j2k"
+reference = "files/reference_class1_profile0/c1p0_06-3.pgx"
+component = 3
+resolution_reduction = 0
+width = 257
+height = 65
+bits_per_sample = 12
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-07/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_07.j2k"
+reference = "files/reference_class1_profile0/c1p0_07-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 2048
+height = 2048
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-07/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_07.j2k"
+reference = "files/reference_class1_profile0/c1p0_07-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 2048
+height = 2048
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-07/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_07.j2k"
+reference = "files/reference_class1_profile0/c1p0_07-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 2048
+height = 2048
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-08/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_08.j2k"
+reference = "files/reference_class1_profile0/c1p0_08-0.pgx"
+component = 0
+resolution_reduction = 1
+width = 257
+height = 1536
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-08/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_08.j2k"
+reference = "files/reference_class1_profile0/c1p0_08-1.pgx"
+component = 1
+resolution_reduction = 1
+width = 257
+height = 1536
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-08/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_08.j2k"
+reference = "files/reference_class1_profile0/c1p0_08-2.pgx"
+component = 2
+resolution_reduction = 1
+width = 257
+height = 1536
+bits_per_sample = 12
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-09/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_09.j2k"
+reference = "files/reference_class1_profile0/c1p0_09-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 17
+height = 37
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-10/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_10.j2k"
+reference = "files/reference_class1_profile0/c1p0_10-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 64
+height = 64
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-10/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_10.j2k"
+reference = "files/reference_class1_profile0/c1p0_10-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 64
+height = 64
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-10/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_10.j2k"
+reference = "files/reference_class1_profile0/c1p0_10-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 64
+height = 64
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-11/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_11.j2k"
+reference = "files/reference_class1_profile0/c1p0_11-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 128
+height = 1
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-12/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_12.j2k"
+reference = "files/reference_class1_profile0/c1p0_12-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 3
+height = 5
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-13/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_13.j2k"
+reference = "files/reference_class1_profile0/c1p0_13-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 1
+height = 1
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-13/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_13.j2k"
+reference = "files/reference_class1_profile0/c1p0_13-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 1
+height = 1
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-13/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_13.j2k"
+reference = "files/reference_class1_profile0/c1p0_13-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 1
+height = 1
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-13/component-3"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_13.j2k"
+reference = "files/reference_class1_profile0/c1p0_13-3.pgx"
+component = 3
+resolution_reduction = 0
+width = 1
+height = 1
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-14/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_14.j2k"
+reference = "files/reference_class1_profile0/c1p0_14-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 49
+height = 49
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-14/component-1"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_14.j2k"
+reference = "files/reference_class1_profile0/c1p0_14-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 49
+height = 49
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-14/component-2"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_14.j2k"
+reference = "files/reference_class1_profile0/c1p0_14-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 49
+height = 49
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-15/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_15.j2k"
+reference = "files/reference_class1_profile0/c1p0_15-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 256
+height = 256
+bits_per_sample = 4
+signed = true
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile0/p0-16/component-0"
+compliance_class = "1"
+profile = 0
+input = "files/codestreams_profile0/p0_16.j2k"
+reference = "files/reference_class1_profile0/c1p0_16-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 128
+height = 128
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-01/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_01.j2k"
+reference = "files/reference_class1_profile1/c1p1_01-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 61
+height = 99
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-02/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_02.j2k"
+reference = "files/reference_class1_profile1/c1p1_02-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 5
+mean_squared_error_limit = 0.765
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-02/component-1"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_02.j2k"
+reference = "files/reference_class1_profile1/c1p1_02-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 4
+mean_squared_error_limit = 0.616
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-02/component-2"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_02.j2k"
+reference = "files/reference_class1_profile1/c1p1_02-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 640
+height = 480
+bits_per_sample = 8
+signed = false
+peak_error_limit = 6
+mean_squared_error_limit = 1.051
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-03/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_03.j2k"
+reference = "files/reference_class1_profile1/c1p1_03-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 1024
+height = 1024
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.311
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-03/component-1"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_03.j2k"
+reference = "files/reference_class1_profile1/c1p1_03-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 1024
+height = 1024
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.28
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-03/component-2"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_03.j2k"
+reference = "files/reference_class1_profile1/c1p1_03-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 1
+mean_squared_error_limit = 0.267
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-03/component-3"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_03.j2k"
+reference = "files/reference_class1_profile1/c1p1_03-3.pgx"
+component = 3
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-04/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_04.j2k"
+reference = "files/reference_class1_profile1/c1p1_04-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 1024
+height = 1024
+bits_per_sample = 12
+signed = false
+peak_error_limit = 624
+mean_squared_error_limit = 3080.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-05/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_05.j2k"
+reference = "files/reference_class1_profile1/c1p1_05-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 40
+mean_squared_error_limit = 8.458
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-05/component-1"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_05.j2k"
+reference = "files/reference_class1_profile1/c1p1_05-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 40
+mean_squared_error_limit = 9.716
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-05/component-2"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_05.j2k"
+reference = "files/reference_class1_profile1/c1p1_05-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 512
+height = 512
+bits_per_sample = 8
+signed = false
+peak_error_limit = 40
+mean_squared_error_limit = 10.154
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-06/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_06.j2k"
+reference = "files/reference_class1_profile1/c1p1_06-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 12
+height = 12
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-06/component-1"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_06.j2k"
+reference = "files/reference_class1_profile1/c1p1_06-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 12
+height = 12
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-06/component-2"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_06.j2k"
+reference = "files/reference_class1_profile1/c1p1_06-2.pgx"
+component = 2
+resolution_reduction = 0
+width = 12
+height = 12
+bits_per_sample = 8
+signed = false
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-07/component-0"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_07.j2k"
+reference = "files/reference_class1_profile1/c1p1_07-0.pgx"
+component = 0
+resolution_reduction = 0
+width = 2
+height = 12
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.cases]]
+id = "annex-c/class1-profile1/p1-07/component-1"
+compliance_class = "1"
+profile = 1
+input = "files/codestreams_profile1/p1_07.j2k"
+reference = "files/reference_class1_profile1/c1p1_07-1.pgx"
+component = 1
+resolution_reduction = 0
+width = 8
+height = 12
+bits_per_sample = 8
+signed = false
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
 
 [[decoded_pixel_comparison.derived_sets]]
 id = "DS0"
