@@ -723,8 +723,15 @@ fn validate_rendered_pixel_comparison_plan(
     let mut case_ids = BTreeSet::new();
     let mut input_paths = BTreeSet::new();
     let mut reference_paths = BTreeSet::new();
+    let mut jp2_cases_by_reference = BTreeMap::new();
     for case in &comparison.cases {
         validate_id("rendered-pixel case", &case.id)?;
+        if !case.id.starts_with(RENDERED_JP2_ID_PREFIX) {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel case {} must begin with {RENDERED_JP2_ID_PREFIX}",
+                suite.id, case.id
+            )));
+        }
         if !case_ids.insert(case.id.as_str()) {
             return Err(CatalogueError::message(format!(
                 "suite {} repeats rendered-pixel case ID {}",
@@ -797,8 +804,214 @@ fn validate_rendered_pixel_comparison_plan(
                 suite.id, case.id
             )));
         }
+        if !inspection_format_matches(
+            suite,
+            &comparison.pack_id,
+            &case.input,
+            InspectionFormat::Jp2,
+        ) {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel case {} input is not classified as JP2 by the inspection plan",
+                suite.id, case.id
+            )));
+        }
+        jp2_cases_by_reference.insert(case.reference.as_str(), case);
+    }
+
+    let mut jph_references = BTreeSet::new();
+    let mut jph_inputs = BTreeMap::new();
+    for case in &comparison.jph_cases {
+        validate_id("rendered-pixel JPH case", &case.id)?;
+        if !case.id.starts_with(RENDERED_JPH_ID_PREFIX) {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel JPH case {} must begin with {RENDERED_JPH_ID_PREFIX}",
+                suite.id, case.id
+            )));
+        }
+        let id_names_component = match case.component {
+            None => !case.id.contains("/component-"),
+            Some(component) => {
+                case.id.matches("/component-").count() == 1
+                    && case.id.ends_with(&format!("/component-{component}"))
+            }
+        };
+        if !id_names_component {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel JPH case {} ID does not match its component",
+                suite.id, case.id
+            )));
+        }
+        if !case_ids.insert(case.id.as_str()) {
+            return Err(CatalogueError::message(format!(
+                "suite {} repeats rendered-pixel case ID {}",
+                suite.id, case.id
+            )));
+        }
+        validate_relative_path("rendered-pixel reference", &case.reference)?;
+        if !jph_references.insert(case.reference.as_str()) {
+            return Err(CatalogueError::message(format!(
+                "suite {} repeats rendered-pixel JPH reference {}",
+                suite.id, case.reference
+            )));
+        }
+        let reference = inventory.get(case.reference.as_str()).ok_or_else(|| {
+            CatalogueError::message(format!(
+                "suite {} rendered-pixel JPH case {} reference is absent from the locked inventory",
+                suite.id, case.id
+            ))
+        })?;
+        let reference_extension = Path::new(&reference.path)
+            .extension()
+            .and_then(|extension| extension.to_str());
+        let valid_shape = match case.component {
+            None => {
+                case.components == 3
+                    && case.rendered_colour_space == RenderedColourSpace::Srgb
+                    && case.reference_layout == RenderedReferenceLayout::TiffRgbU8Contiguous
+                    && reference_extension == Some("tif")
+                    && reference.media_type == "image/tiff"
+            }
+            Some(component) => {
+                component < MAX_CODESTREAM_COMPONENTS
+                    && case.components == 1
+                    && case.rendered_colour_space == RenderedColourSpace::NoConversion
+                    && case.reference_layout == RenderedReferenceLayout::PgmGreyU8
+                    && reference_extension == Some("pgm")
+                    && reference.media_type == "image/x-portable-graymap"
+            }
+        };
+        if !valid_shape
+            || case.width == 0
+            || case.height == 0
+            || case.bits_per_sample != 8
+            || !case.peak_error_limit.is_finite()
+            || case.peak_error_limit < 0.0
+        {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel JPH case {} has unsupported shape, colour, layout, reference type, or error limit",
+                suite.id, case.id
+            )));
+        }
+        if let Some(jp2) = jp2_cases_by_reference.get(case.reference.as_str()) {
+            // G.5.2: a transcoded JPH file has the properties of its JP2 file,
+            // so a shared reference carries the same comparison contract.
+            if (jp2.width, jp2.height, jp2.components, jp2.bits_per_sample)
+                != (
+                    case.width,
+                    case.height,
+                    case.components,
+                    case.bits_per_sample,
+                )
+                || jp2.rendered_colour_space != case.rendered_colour_space
+                || jp2.reference_layout != case.reference_layout
+                || jp2.peak_error_limit.to_bits() != case.peak_error_limit.to_bits()
+            {
+                return Err(CatalogueError::message(format!(
+                    "suite {} rendered-pixel JPH case {} differs from the JP2 case sharing its reference",
+                    suite.id, case.id
+                )));
+            }
+        }
+        if case.variants.is_empty() {
+            return Err(CatalogueError::message(format!(
+                "suite {} rendered-pixel JPH case {} has no B_MAGB variants",
+                suite.id, case.id
+            )));
+        }
+        let mut previous_b_magb = None;
+        for variant in &case.variants {
+            if previous_b_magb.is_some_and(|previous| previous >= variant.b_magb) {
+                return Err(CatalogueError::message(format!(
+                    "suite {} rendered-pixel JPH case {} variants must have strictly increasing B_MAGB",
+                    suite.id, case.id
+                )));
+            }
+            previous_b_magb = Some(variant.b_magb);
+            validate_relative_path("rendered-pixel JPH input", &variant.input)?;
+            if variant.input == case.reference {
+                return Err(CatalogueError::message(format!(
+                    "suite {} rendered-pixel JPH case {} uses one path as input and reference",
+                    suite.id, case.id
+                )));
+            }
+            let input = inventory.get(variant.input.as_str()).ok_or_else(|| {
+                CatalogueError::message(format!(
+                    "suite {} rendered-pixel JPH case {} input is absent from the locked inventory",
+                    suite.id, case.id
+                ))
+            })?;
+            if Path::new(&input.path)
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("jph")
+                || input.media_type != "image/jph"
+                || !inspection_format_matches(
+                    suite,
+                    &comparison.pack_id,
+                    &variant.input,
+                    InspectionFormat::Jph,
+                )
+            {
+                return Err(CatalogueError::message(format!(
+                    "suite {} rendered-pixel JPH case {} input {} is not a JPH file",
+                    suite.id, case.id, variant.input
+                )));
+            }
+            // One input serves either one rendered image or a set of distinct
+            // per-component references, never both.
+            let components = jph_inputs
+                .entry(variant.input.as_str())
+                .or_insert_with(BTreeSet::new);
+            let unique = match case.component {
+                None => components.is_empty() && components.insert(None),
+                Some(component) => {
+                    !components.contains(&None) && components.insert(Some(component))
+                }
+            };
+            if !unique {
+                return Err(CatalogueError::message(format!(
+                    "suite {} repeats rendered-pixel JPH input {}",
+                    suite.id, variant.input
+                )));
+            }
+        }
     }
     Ok(())
+}
+
+const RENDERED_JP2_ID_PREFIX: &str = "annex-g/jp2/";
+const RENDERED_JPH_ID_PREFIX: &str = "annex-g/jph/";
+/// ISO/IEC 15444-1 limits `Csiz` to 16384 components.
+const MAX_CODESTREAM_COMPONENTS: u16 = 16_384;
+
+/// Reports whether the suite's inspection plan for `pack_id` assigns exactly
+/// `expected` to `input`. Suites without an inspection plan for that pack
+/// impose no format constraint.
+fn inspection_format_matches(
+    suite: &SuiteManifest,
+    pack_id: &str,
+    input: &str,
+    expected: InspectionFormat,
+) -> bool {
+    let Some(inspection) = suite
+        .inspection
+        .as_ref()
+        .filter(|inspection| inspection.pack_id == pack_id)
+    else {
+        return true;
+    };
+    inspection
+        .classifications
+        .iter()
+        .filter(|classification| {
+            classification.path.as_deref() == Some(input)
+                || classification
+                    .path_prefix
+                    .as_deref()
+                    .is_some_and(|prefix| input.starts_with(prefix))
+        })
+        .map(|classification| classification.format)
+        .eq([expected])
 }
 
 fn has_ascii_graphic(value: &str) -> bool {
@@ -1443,30 +1656,11 @@ fn validate_decoder(
             suite.id
         )));
     }
-    let Some(inspection) = suite
-        .inspection
-        .as_ref()
-        .filter(|inspection| inspection.pack_id == pack_id)
-    else {
-        return Ok(());
-    };
-    let formats = inspection
-        .classifications
-        .iter()
-        .filter(|classification| {
-            classification.path.as_deref() == Some(input)
-                || classification
-                    .path_prefix
-                    .as_deref()
-                    .is_some_and(|prefix| input.starts_with(prefix))
-        })
-        .map(|classification| classification.format)
-        .collect::<Vec<_>>();
     let expected = match decoder {
         DecodedPixelDecoder::J2k => InspectionFormat::J2k,
         DecodedPixelDecoder::Htj2k => InspectionFormat::Htj2k,
     };
-    if formats != [expected] {
+    if !inspection_format_matches(suite, pack_id, input, expected) {
         return Err(CatalogueError::message(format!(
             "suite {} decoded-pixel record {id} decoder does not match the inspection format of {input}",
             suite.id
@@ -2063,7 +2257,23 @@ mod tests {
         (suite, inspection, catalogue)
     }
 
+    /// The repository plan reduced to its original `file3` JP2 case, so the
+    /// generic rule tests mutate one known record.
     fn rendered_fixture() -> (
+        SuiteManifest,
+        crate::model::RenderedPixelComparisonPlan,
+        Catalogue,
+    ) {
+        let (suite, mut comparison, catalogue) = full_rendered_fixture();
+        comparison
+            .cases
+            .retain(|case| case.id == "annex-g/jp2/file3");
+        assert_eq!(comparison.cases.len(), 1, "file3 case exists");
+        comparison.jph_cases.clear();
+        (suite, comparison, catalogue)
+    }
+
+    fn full_rendered_fixture() -> (
         SuiteManifest,
         crate::model::RenderedPixelComparisonPlan,
         Catalogue,
@@ -2176,6 +2386,15 @@ mod tests {
                     value.is_string() || bounded_schema_u32(value).is_some(),
                     "bounded schema const must be a string or unsigned 32-bit integer"
                 ),
+                "enum" => assert!(
+                    value.as_array().is_some_and(|values| {
+                        !values.is_empty()
+                            && values.iter().all(|value| {
+                                value.is_string() || bounded_schema_u32(value).is_some()
+                            })
+                    }),
+                    "bounded schema enum must list strings or unsigned 32-bit integers"
+                ),
                 _ => panic!("unsupported bounded schema keyword {keyword}"),
             }
         }
@@ -2186,8 +2405,8 @@ mod tests {
                 .expect("bounded schema type is a supported string")
         }) else {
             assert!(
-                schema.len() == 1 && schema.contains_key("const"),
-                "typeless bounded schema node must contain only const"
+                schema.len() == 1 && (schema.contains_key("const") || schema.contains_key("enum")),
+                "typeless bounded schema node must contain only const or enum"
             );
             return;
         };
@@ -2260,6 +2479,17 @@ mod tests {
         if schema
             .get("const")
             .is_some_and(|expected| !bounded_const_matches(expected, instance))
+        {
+            return false;
+        }
+        if schema
+            .get("enum")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|values| {
+                !values
+                    .iter()
+                    .any(|expected| bounded_const_matches(expected, instance))
+            })
         {
             return false;
         }
@@ -2380,6 +2610,8 @@ mod tests {
                 | r"^(?!.*(?:^|/)\.\.(?:/|$))[a-z0-9](?:[a-z0-9./-]*[a-z0-9.-])?(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jp2(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.tif(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jph(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])"
         )
     }
 
@@ -2411,6 +2643,13 @@ mod tests {
             }
             r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.tif(?![\s\S])" => {
                 bounded_portable_path_matches(value, ".tif")
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jph(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".jph")
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".tif")
+                    || bounded_portable_path_matches(value, ".pgm")
             }
             other => panic!("unsupported bounded schema pattern {other}"),
         }
@@ -2513,7 +2752,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 23);
+        assert_eq!(suite.revision, 24);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -2527,28 +2766,134 @@ mod tests {
                 "G.1",
                 "G.2",
                 "G.3",
+                "G.4.1",
                 "G.4.2",
                 "G.4.3",
-                "Table G.1"
+                "Table G.1",
+                "G.4.4",
+                "G.5",
+                "G.5.1",
+                "G.5.2"
             ]
         );
         assert_eq!(
             comparison.retrieval_commit,
             "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
         );
-        assert_eq!(comparison.cases.len(), 1);
-        let case = &comparison.cases[0];
-        assert_eq!(case.id, "annex-g/jp2/file3");
-        assert_eq!(case.input, "files/testfiles_jp2/file3.jp2");
-        assert_eq!(case.reference, "files/reference_jp2/jp2_3.tif");
-        assert_eq!((case.width, case.height), (480, 640));
-        assert_eq!((case.components, case.bits_per_sample), (3, 8));
-        assert_eq!(case.rendered_colour_space, RenderedColourSpace::Srgb);
-        assert_eq!(
-            case.reference_layout,
-            RenderedReferenceLayout::TiffRgbU8Contiguous
-        );
-        assert_eq!(case.peak_error_limit, 4.0);
+
+        // Table G.1 (PDF page 49): every reference is 3-sample 8-bit sRGB
+        // with a peak-error limit of 4, whatever the file's own components.
+        let table_g1: [(u32, u32); 9] = [
+            (768, 512),
+            (480, 640),
+            (480, 640),
+            (768, 512),
+            (768, 512),
+            (768, 512),
+            (480, 640),
+            (700, 400),
+            (768, 512),
+        ];
+        assert_eq!(comparison.cases.len(), table_g1.len());
+        for (index, (case, (width, height))) in comparison.cases.iter().zip(table_g1).enumerate() {
+            let file = index + 1;
+            assert_eq!(case.id, format!("annex-g/jp2/file{file}"));
+            assert_eq!(case.input, format!("files/testfiles_jp2/file{file}.jp2"));
+            assert_eq!(
+                case.reference,
+                format!("files/reference_jp2/jp2_{file}.tif")
+            );
+            assert_eq!((case.width, case.height), (width, height));
+            assert_eq!((case.components, case.bits_per_sample), (3, 8));
+            assert_eq!(case.rendered_colour_space, RenderedColourSpace::Srgb);
+            assert_eq!(
+                case.reference_layout,
+                RenderedReferenceLayout::TiffRgbU8Contiguous
+            );
+            assert_eq!(case.peak_error_limit, 4.0);
+        }
+
+        // G.5.1 and G.5.2 (PDF page 50): files 1 to 9 are transcoded JP2
+        // files sharing their references; file 10 has one PGM reference per
+        // codestream component.
+        let jph_b_magb: [&[u8]; 9] = [
+            &[11, 12],
+            &[11, 12],
+            &[11, 12],
+            &[11, 12],
+            &[11, 12],
+            &[11, 15],
+            &[11, 15, 19],
+            &[11],
+            &[11, 12],
+        ];
+        assert_eq!(comparison.jph_cases.len(), jph_b_magb.len() + 5);
+        for (index, (case, b_magb)) in comparison.jph_cases.iter().zip(jph_b_magb).enumerate() {
+            let file = index + 1;
+            let jp2 = &comparison.cases[index];
+            assert_eq!(case.id, format!("annex-g/jph/file{file}"));
+            assert_eq!(case.reference, jp2.reference);
+            assert_eq!(case.component, None);
+            assert_eq!(
+                (
+                    case.width,
+                    case.height,
+                    case.components,
+                    case.bits_per_sample
+                ),
+                (jp2.width, jp2.height, 3, 8)
+            );
+            assert_eq!(case.rendered_colour_space, RenderedColourSpace::Srgb);
+            assert_eq!(
+                case.reference_layout,
+                RenderedReferenceLayout::TiffRgbU8Contiguous
+            );
+            assert_eq!(case.peak_error_limit, 4.0);
+            assert_eq!(
+                case.variants
+                    .iter()
+                    .map(|variant| (variant.input.clone(), variant.b_magb))
+                    .collect::<Vec<_>>(),
+                b_magb
+                    .iter()
+                    .map(|b| (format!("files/testfiles_jph/file{file}_b{b}.jph"), *b))
+                    .collect::<Vec<_>>()
+            );
+        }
+        for (component, case) in comparison.jph_cases[9..].iter().enumerate() {
+            assert_eq!(case.id, format!("annex-g/jph/file10/component-{component}"));
+            assert_eq!(
+                case.reference,
+                format!("files/reference_jph/jph_10_{component}.pgm")
+            );
+            assert_eq!(case.component, Some(component as u16));
+            assert_eq!(
+                (
+                    case.width,
+                    case.height,
+                    case.components,
+                    case.bits_per_sample
+                ),
+                (256, 256, 1, 8)
+            );
+            assert_eq!(
+                case.rendered_colour_space,
+                RenderedColourSpace::NoConversion
+            );
+            assert_eq!(case.reference_layout, RenderedReferenceLayout::PgmGreyU8);
+            assert_eq!(case.peak_error_limit, 0.0);
+            assert_eq!(
+                case.variants
+                    .iter()
+                    .map(|variant| (variant.input.as_str(), variant.b_magb))
+                    .collect::<Vec<_>>(),
+                [
+                    ("files/testfiles_jph/file10_b11.jph", 11),
+                    ("files/testfiles_jph/file10_b12.jph", 12)
+                ]
+            );
+        }
+        let case = &comparison.cases[2];
 
         let catalogue = Catalogue::open(root).expect("repository catalogue opens");
         catalogue.check().expect("repository catalogue checks");
@@ -3458,6 +3803,506 @@ mod tests {
         assert_eq!(decoded.derived_sets[0].cases.len(), 18);
         validate_decoded_pixel_comparison_plan(&suite, decoded, &catalogue.packs)
             .expect("native and DS0 contracts remain valid");
+    }
+
+    #[test]
+    fn rendered_contract_binds_every_annex_g_test_file_and_reference() {
+        let (_, comparison, catalogue) = full_rendered_fixture();
+        let assets = &catalogue.packs["jpeg-2000/conformance"].manifest.assets;
+        let locked = |prefix: &str, extension: &str| {
+            assets
+                .iter()
+                .map(|asset| asset.path.as_str())
+                .filter(|path| path.starts_with(prefix) && path.ends_with(extension))
+                .collect::<BTreeSet<_>>()
+        };
+        let jp2_inputs = comparison
+            .cases
+            .iter()
+            .map(|case| case.input.as_str())
+            .collect::<BTreeSet<_>>();
+        let jp2_references = comparison
+            .cases
+            .iter()
+            .map(|case| case.reference.as_str())
+            .collect::<BTreeSet<_>>();
+        let jph_inputs = comparison
+            .jph_cases
+            .iter()
+            .flat_map(|case| case.variants.iter().map(|variant| variant.input.as_str()))
+            .collect::<BTreeSet<_>>();
+        let jph_references = comparison
+            .jph_cases
+            .iter()
+            .map(|case| case.reference.as_str())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(jp2_inputs, locked("files/testfiles_jp2/", ".jp2"));
+        assert_eq!(jp2_references, locked("files/reference_jp2/", ".tif"));
+        assert_eq!(jph_inputs, locked("files/testfiles_jph/", ".jph"));
+        assert_eq!(jph_inputs.len(), 20);
+        assert_eq!(
+            jph_references
+                .iter()
+                .copied()
+                .filter(|path| path.starts_with("files/reference_jph/"))
+                .collect::<BTreeSet<_>>(),
+            locked("files/reference_jph/", ".pgm")
+        );
+        assert!(
+            jph_references
+                .iter()
+                .all(|path| jp2_references.contains(path) || path.ends_with(".pgm"))
+        );
+        // The supporting create and transcode scripts are not test files.
+        assert!(
+            assets
+                .iter()
+                .filter(|asset| asset.path.starts_with("files/testfiles_jph/"))
+                .all(|asset| asset.path.ends_with(".jph") || asset.media_type == "text/plain")
+        );
+    }
+
+    #[test]
+    fn jph_variant_selection_uses_the_greatest_b_magb_within_the_claim() {
+        let (_, comparison, _) = full_rendered_fixture();
+        let file7 = comparison
+            .jph_cases
+            .iter()
+            .find(|case| case.id == "annex-g/jph/file7")
+            .expect("file7 JPH case exists");
+        assert!(file7.select_variant(10).is_none());
+        assert_eq!(file7.select_variant(11).expect("B11").b_magb, 11);
+        assert_eq!(file7.select_variant(14).expect("B11").b_magb, 11);
+        assert_eq!(file7.select_variant(15).expect("B15").b_magb, 15);
+        assert_eq!(file7.select_variant(18).expect("B15").b_magb, 15);
+        assert_eq!(file7.select_variant(u8::MAX).expect("B19").b_magb, 19);
+    }
+
+    fn jph_fixture() -> (
+        SuiteManifest,
+        crate::model::RenderedPixelComparisonPlan,
+        Catalogue,
+    ) {
+        let (suite, comparison, catalogue) = full_rendered_fixture();
+        validate_rendered_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("repository rendered plan is valid");
+        (suite, comparison, catalogue)
+    }
+
+    fn assert_jph_rejected(
+        update: impl FnOnce(&mut crate::model::RenderedPixelComparisonPlan),
+        expected: &str,
+    ) {
+        let (suite, comparison, catalogue) = jph_fixture();
+        let invalid = changed_rendered_comparison(&comparison, update);
+        let error = validate_rendered_pixel_comparison_plan(&suite, &invalid, &catalogue.packs)
+            .expect_err("invalid rendered contract must fail");
+        assert!(
+            error.to_string().contains(expected),
+            "{error} does not contain {expected}"
+        );
+    }
+
+    #[test]
+    fn rejects_rendered_ids_outside_their_file_format_or_component() {
+        assert_jph_rejected(
+            |comparison| comparison.cases[0].id = "annex-g/jph/file1".to_owned(),
+            "must begin with annex-g/jp2/",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].id = "annex-g/jp2/file1-jph".to_owned(),
+            "must begin with annex-g/jph/",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[9].id = "annex-g/jph/file10/component-1".to_owned(),
+            "ID does not match its component",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[9].component = None,
+            "ID does not match its component",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].id = "annex-g/jph/file1/component-0".to_owned(),
+            "ID does not match its component",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[1].id = comparison.cases[0].id.clone(),
+            "must begin with annex-g/jph/",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[1].id = comparison.jph_cases[0].id.clone(),
+            "repeats rendered-pixel case ID",
+        );
+    }
+
+    #[test]
+    fn rejects_jph_references_outside_their_shape() {
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[1].reference = comparison.jph_cases[0].reference.clone()
+            },
+            "repeats rendered-pixel JPH reference",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].reference = "files/missing.tif".to_owned(),
+            "absent from the locked inventory",
+        );
+        let shape = "unsupported shape, colour, layout, reference type, or error limit";
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].reference = "files/reference_jph/jph_10_0.pgm".to_owned();
+                comparison.jph_cases[9].reference = "files/reference_jp2/jp2_1.tif".to_owned();
+            },
+            shape,
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[9].reference = "files/reference_jpx/float.tif".to_owned()
+            },
+            shape,
+        );
+        assert_jph_rejected(|comparison| comparison.jph_cases[0].components = 1, shape);
+        assert_jph_rejected(|comparison| comparison.jph_cases[9].components = 3, shape);
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[9].bits_per_sample = 16,
+            shape,
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].rendered_colour_space = RenderedColourSpace::NoConversion
+            },
+            shape,
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[9].reference_layout =
+                    RenderedReferenceLayout::TiffRgbU8Contiguous
+            },
+            shape,
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[9].component = Some(MAX_CODESTREAM_COMPONENTS);
+                comparison.jph_cases[9].id =
+                    format!("annex-g/jph/file10/component-{MAX_CODESTREAM_COMPONENTS}");
+            },
+            shape,
+        );
+        assert_jph_rejected(|comparison| comparison.jph_cases[9].width = 0, shape);
+        for limit in [-0.1, f64::INFINITY, f64::NAN] {
+            assert_jph_rejected(
+                |comparison| comparison.jph_cases[9].peak_error_limit = limit,
+                shape,
+            );
+        }
+        for path in [
+            "files/reference_jph/jph_10_0.pgm",
+            "files/reference_jp2/jp2_1.tif",
+        ] {
+            let (suite, comparison, mut catalogue) = jph_fixture();
+            catalogue
+                .packs
+                .get_mut("jpeg-2000/conformance")
+                .expect("pack exists")
+                .manifest
+                .assets
+                .iter_mut()
+                .find(|asset| asset.path == path)
+                .expect("asset exists")
+                .media_type = "application/octet-stream".to_owned();
+            let mut jph_only = comparison;
+            jph_only.cases.clear();
+            jph_only.cases.push(
+                rendered_fixture()
+                    .1
+                    .cases
+                    .into_iter()
+                    .next()
+                    .expect("file3 case"),
+            );
+            let error =
+                validate_rendered_pixel_comparison_plan(&suite, &jph_only, &catalogue.packs)
+                    .expect_err("wrong reference media type must fail");
+            assert!(error.to_string().contains(shape), "{error}");
+        }
+    }
+
+    #[test]
+    fn jph_cases_sharing_a_jp2_reference_keep_its_contract() {
+        let differs = "differs from the JP2 case sharing its reference";
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].peak_error_limit = 3.0,
+            differs,
+        );
+        assert_jph_rejected(|comparison| comparison.jph_cases[0].width = 769, differs);
+        assert_jph_rejected(|comparison| comparison.cases[0].height = 513, differs);
+        // Without the JP2 case the JPH limit stands on its own.
+        let (suite, mut comparison, catalogue) = jph_fixture();
+        comparison.cases.remove(0);
+        comparison.jph_cases[0].peak_error_limit = 3.0;
+        validate_rendered_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("an unshared JPH reference carries its own limit");
+    }
+
+    #[test]
+    fn rejects_malformed_jph_variants() {
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].variants.clear(),
+            "has no B_MAGB variants",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].variants.reverse(),
+            "strictly increasing B_MAGB",
+        );
+        assert_jph_rejected(
+            |comparison| comparison.jph_cases[0].variants[1].b_magb = 11,
+            "strictly increasing B_MAGB",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input = "files/missing.jph".to_owned();
+            },
+            "absent from the locked inventory",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input = "../file1_b11.jph".to_owned();
+            },
+            "unsafe traversal",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input =
+                    comparison.jph_cases[0].reference.clone();
+            },
+            "one path as input and reference",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input =
+                    "files/testfiles_jp2/file1.jp2".to_owned();
+            },
+            "is not a JPH file",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input =
+                    "files/testfiles_jph/create_10".to_owned();
+            },
+            "is not a JPH file",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[1].variants[0].input =
+                    comparison.jph_cases[0].variants[0].input.clone();
+            },
+            "repeats rendered-pixel JPH input",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[10].component = Some(0);
+                comparison.jph_cases[10].id = "annex-g/jph/file10/component-0b".to_owned();
+            },
+            "ID does not match its component",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                let mut duplicate = comparison.jph_cases[9].clone();
+                duplicate.id = "annex-g/jph/file10-copy/component-0".to_owned();
+                duplicate.reference = "files/reference_jph/jph_10_4.pgm".to_owned();
+                comparison.jph_cases.pop();
+                comparison.jph_cases.push(duplicate);
+            },
+            "repeats rendered-pixel JPH input",
+        );
+        assert_jph_rejected(
+            |comparison| {
+                comparison.jph_cases[0].variants[0].input =
+                    "files/testfiles_jph/file10_b11.jph".to_owned();
+            },
+            "repeats rendered-pixel JPH input",
+        );
+    }
+
+    #[test]
+    fn rendered_inputs_must_match_their_inspection_format() {
+        let (mut suite, comparison, catalogue) = jph_fixture();
+        let inspection = suite.inspection.as_mut().expect("inspection plan exists");
+        for classification in &mut inspection.classifications {
+            if classification.path_prefix.as_deref() == Some("files/testfiles_jp2/") {
+                classification.format = InspectionFormat::Jph;
+            }
+        }
+        let error = validate_rendered_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect_err("JP2 input classified as JPH must fail");
+        assert!(error.to_string().contains("not classified as JP2"));
+
+        let (mut suite, comparison, catalogue) = jph_fixture();
+        let inspection = suite.inspection.as_mut().expect("inspection plan exists");
+        for classification in &mut inspection.classifications {
+            if classification.path_prefix.as_deref() == Some("files/testfiles_jph/") {
+                classification.format = InspectionFormat::Jp2;
+            }
+        }
+        let error = validate_rendered_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect_err("JPH input classified as JP2 must fail");
+        assert!(error.to_string().contains("is not a JPH file"));
+    }
+
+    #[test]
+    fn jph_schema_accepts_the_repository_plan_and_rejects_malformed_cases() {
+        let schema = rendered_schema();
+        let (_, comparison, _) = full_rendered_fixture();
+        let valid = serde_json::to_value(&comparison).expect("rendered plan serialises");
+        assert!(bounded_schema_accepts(&schema, &valid));
+        assert_eq!(
+            serde_json::to_value(
+                serde_json::from_value::<crate::model::RenderedPixelComparisonPlan>(valid.clone())
+                    .expect("serialised plan deserialises")
+            )
+            .expect("rendered plan serialises"),
+            valid
+        );
+        assert!(valid["jph_cases"][0].get("component").is_none());
+        assert_eq!(valid["jph_cases"][9]["component"], serde_json::json!(0));
+
+        let integral_component = changed_schema_instance(&valid, |instance| {
+            instance["jph_cases"][9]["component"] = serde_json::json!(0.0);
+        });
+        assert!(bounded_schema_accepts(&schema, &integral_component));
+        serde_json::from_value::<crate::model::RenderedPixelComparisonPlan>(integral_component)
+            .expect("integral floating component is accepted by the model");
+
+        let invalid = [
+            (
+                "empty JPH cases",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"] = serde_json::json!([]);
+                }),
+            ),
+            (
+                "missing variants",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]
+                        .as_object_mut()
+                        .expect("case is an object")
+                        .remove("variants");
+                }),
+            ),
+            (
+                "empty variants",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["variants"] = serde_json::json!([]);
+                }),
+            ),
+            (
+                "JP2 variant input",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["variants"][0]["input"] =
+                        serde_json::json!("files/testfiles_jp2/file1.jp2");
+                }),
+            ),
+            (
+                "PGX reference",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][9]["reference"] =
+                        serde_json::json!("files/reference_class0_profile0/c0p0_01.pgx");
+                }),
+            ),
+            (
+                "unknown colour",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["rendered_colour_space"] =
+                        serde_json::json!("Display P3");
+                }),
+            ),
+            (
+                "unknown layout",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][9]["reference_layout"] =
+                        serde_json::json!("pgm-grey-u16");
+                }),
+            ),
+            (
+                "two components",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["components"] = serde_json::json!(2);
+                }),
+            ),
+            (
+                "component beyond Csiz",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][9]["component"] = serde_json::json!(16_384);
+                }),
+            ),
+            (
+                "fractional component",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][9]["component"] = serde_json::json!(0.5);
+                }),
+            ),
+            (
+                "B_MAGB beyond u8",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["variants"][0]["b_magb"] = serde_json::json!(256);
+                }),
+            ),
+            (
+                "unknown variant field",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["variants"][0]["coding_mode"] =
+                        serde_json::json!("ht");
+                }),
+            ),
+            (
+                "unknown case field",
+                changed_schema_instance(&valid, |instance| {
+                    instance["jph_cases"][0]["mean_squared_error_limit"] = serde_json::json!(0);
+                }),
+            ),
+        ];
+        for (label, instance) in invalid {
+            assert!(
+                !bounded_schema_accepts(&schema, &instance),
+                "schema accepted {label}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_jph_cases_during_deserialisation() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
+            .expect("suite source is readable");
+        for invalid in [
+            source.replacen(
+                "rendered_colour_space = \"none\"",
+                "rendered_colour_space = \"None\"",
+                1,
+            ),
+            source.replacen(
+                "reference_layout = \"pgm-grey-u8\"",
+                "reference_layout = \"pgm\"",
+                1,
+            ),
+            source.replacen("component = 0\n", "component = 65536\n", 1),
+            source.replacen("component = 0\n", "component = -1\n", 1),
+            source.replacen("b_magb = 11\n", "b_magb = 256\n", 1),
+            source.replacen(
+                "[[rendered_pixel_comparison.jph_cases]]\n",
+                "[[rendered_pixel_comparison.jph_cases]]\nunknown_case_field = true\n",
+                1,
+            ),
+            source.replacen(
+                "[[rendered_pixel_comparison.jph_cases.variants]]\n",
+                "[[rendered_pixel_comparison.jph_cases.variants]]\nunknown_variant_field = true\n",
+                1,
+            ),
+        ] {
+            assert_ne!(invalid, source, "mutation applies");
+            toml::from_str::<SuiteManifest>(&invalid)
+                .expect_err("invalid JPH contract must not deserialise");
+        }
     }
 
     #[test]

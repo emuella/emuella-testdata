@@ -59,24 +59,70 @@ dimensions, pass/fail state, and aggregate errors.
 
 When a suite supplies a `rendered_pixel_comparison` plan, hand it to a
 dedicated rendered-output codec worker or runner rather than the native PGX
-comparison path. The initial Annex G case is full-frame only: decode the named
-JP2 through the codec's rendered API, compare its 8-bit sRGB output with the
-named contiguous RGB TIFF, and apply the inclusive aggregate peak-error limit.
-The plan intentionally has no component selector, native reduction or region,
-mean-squared-error bound, interpolation parameters, decoded digest or pixel
-payload. Resolve both paths from the selected locked inventory before opening
-them, keep protected and derived pixels in the authorised store and process
-memory, and report only pack and case identities, dimensions, pass/fail state
-and aggregate peak error. Missing data must skip or fail according to the suite
+comparison path. Every case is full-frame: the plan has no native reduction or
+region, interpolation parameters, decoded digest or pixel payload, and no
+mean-squared-error bound, because Part 4 Annex G (G.3 and Table G.1) states
+only a peak-error limit. Apply each case's inclusive aggregate peak-error limit.
+
+Its `cases` cover the nine Annex G JP2 test files. Decode each named JP2
+through the codec's rendered API and compare its 8-bit sRGB output with the
+named contiguous RGB TIFF. Every Annex G JP2 reference is a 3-component 8-bit
+RGB TIFF whatever the file's own component count, bit depth, palette or colour
+specification, so the width, height and limit come from Table G.1 while its
+component and depth columns describe the test file, not the rendered
+reference. The references use either LZW compression with horizontal
+differencing or no compression, so a TIFF reader must support both.
+
+Its optional `jph_cases` cover the Annex G JPH set (G.5). A case carries one or
+more `variants`, each a JPH input and its `B_MAGB` value in strictly increasing
+order. Use the caller-declared `M_MAGB` capability to select the variant with
+the greatest `B_MAGB` that does not exceed it; when none qualifies, the case
+is not applicable to that decoder. A JPH case without a `component` is a
+full-image case for JPH files 1 to 9: it reuses the JP2 file's TIFF reference,
+and the validator requires its shape and limit to equal that JP2 case. G.1
+does not require a JPH reader to interpret colour, so a decoder qualifies these
+cases only through a rendered sRGB route. A JPH case with a `component` selects
+one component of JPH file 10 and compares it, with no colour conversion
+(`rendered_colour_space = "none"`), to an 8-bit binary PGM (`pgm-grey-u8`)
+with an exact limit of 0. The `component` index names the reconstructed image
+component in codestream order after any inverse RCT or ICT the codestream
+signals, as for Class 1 decoded-pixel cases; it is never the pre-transform
+component that Class 0 output normalisation recovers. The references agree
+with this reading: the two components whose channel definitions carry the same
+association have identical aggregate statistics, although only one of them
+lies inside the component transform.
+
+The locked pack deviates from G.5.2 in two factual respects that the contract
+follows rather than the clause text: the file 10 references are PGM files
+rather than the TIFF names G.5.2 gives, and the file 10 codestream signals the
+reversible component transform on its first three components. The JPH limits
+remain unconfirmed by a qualifying decoder. Every variant below the greatest
+`B_MAGB` of its file may be a lossy transcode, since Part 4 states no
+`B_MAGB`-dependent allowance for the JPH set, yet the contract keeps the
+Table G.1 limit that G.5.2's identity with the JP2 files implies, and the
+exact limit for file 10, including its lower variant, rests on its lossless
+provenance. Because a decoder exercises only the variant selected by its
+declared `M_MAGB`, a qualification confirms only the variants it selects; a
+lower variant's limit stays provisional until a qualification at a lower
+claim confirms it.
+
+Resolve every path from the selected locked inventory before opening it, keep
+protected and derived pixels in the authorised store and process memory, and
+report only pack and case identities, dimensions, pass/fail state and
+aggregate peak error. Missing data must skip or fail according to the suite
 policy; the worker must not acquire it, copy it into a fallback location or
 fall back to a different decode route.
 
 Treat schema validation as a portable shape check, not as inventory or
 cross-record validation. `emuella-corpus check` additionally proves that the
-selected pack is locked, each path is an exact inventory member, the input and
-reference are semantically distinct, and rendered case IDs, inputs and
-references are unique across the plan. Consumers should fail closed if either
-layer rejects the plan.
+selected pack is locked, each path is an exact inventory member classified as
+the declared JP2 or JPH format, each input and reference are semantically
+distinct, case IDs carry the `annex-g/jp2/` or `annex-g/jph/` prefix and any
+`/component-N` suffix that matches the case, case IDs and JP2 inputs are
+unique across the plan, and each reference is bound by at most one JP2 case
+and at most one JPH case. A JPH input serves either one full-image case or
+distinct components of one file. Consumers should fail
+closed if either layer rejects the plan.
 
 When one codestream has alternative authoritative outputs, consume its
 input-level `choice_group`. Each alternative independently declares its
