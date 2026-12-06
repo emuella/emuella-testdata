@@ -1,6 +1,6 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 23
+revision = 24
 name = "JPEG 2000 and HTJ2K decoder conformance"
 description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
 layer = 2
@@ -70,8 +70,32 @@ cohort = "annex-g/jph"
 [rendered_pixel_comparison]
 pack_id = "jpeg-2000/conformance"
 standard = "ISO/IEC 15444-4:2024"
-clauses = ["Annex G", "G.1", "G.2", "G.3", "G.4.2", "G.4.3", "Table G.1"]
+clauses = ["Annex G", "G.1", "G.2", "G.3", "G.4.1", "G.4.2", "G.4.3", "Table G.1", "G.4.4", "G.5", "G.5.1", "G.5.2"]
 retrieval_commit = "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file1"
+input = "files/testfiles_jp2/file1.jp2"
+reference = "files/reference_jp2/jp2_1.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file2"
+input = "files/testfiles_jp2/file2.jp2"
+reference = "files/reference_jp2/jp2_2.tif"
+width = 480
+height = 640
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
 
 [[rendered_pixel_comparison.cases]]
 id = "annex-g/jp2/file3"
@@ -84,6 +108,349 @@ bits_per_sample = 8
 rendered_colour_space = "sRGB"
 reference_layout = "tiff-rgb-u8-contiguous"
 peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file4"
+input = "files/testfiles_jp2/file4.jp2"
+reference = "files/reference_jp2/jp2_4.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file5"
+input = "files/testfiles_jp2/file5.jp2"
+reference = "files/reference_jp2/jp2_5.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file6"
+input = "files/testfiles_jp2/file6.jp2"
+reference = "files/reference_jp2/jp2_6.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file7"
+input = "files/testfiles_jp2/file7.jp2"
+reference = "files/reference_jp2/jp2_7.tif"
+width = 480
+height = 640
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file8"
+input = "files/testfiles_jp2/file8.jp2"
+reference = "files/reference_jp2/jp2_8.tif"
+width = 700
+height = 400
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.cases]]
+id = "annex-g/jp2/file9"
+input = "files/testfiles_jp2/file9.jp2"
+reference = "files/reference_jp2/jp2_9.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file1"
+reference = "files/reference_jp2/jp2_1.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file1_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file1_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file2"
+reference = "files/reference_jp2/jp2_2.tif"
+width = 480
+height = 640
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file2_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file2_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file3"
+reference = "files/reference_jp2/jp2_3.tif"
+width = 480
+height = 640
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file3_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file3_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file4"
+reference = "files/reference_jp2/jp2_4.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file4_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file4_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file5"
+reference = "files/reference_jp2/jp2_5.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file5_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file5_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file6"
+reference = "files/reference_jp2/jp2_6.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file6_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file6_b15.jph"
+b_magb = 15
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file7"
+reference = "files/reference_jp2/jp2_7.tif"
+width = 480
+height = 640
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file7_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file7_b15.jph"
+b_magb = 15
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file7_b19.jph"
+b_magb = 19
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file8"
+reference = "files/reference_jp2/jp2_8.tif"
+width = 700
+height = 400
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file8_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file9"
+reference = "files/reference_jp2/jp2_9.tif"
+width = 768
+height = 512
+components = 3
+bits_per_sample = 8
+rendered_colour_space = "sRGB"
+reference_layout = "tiff-rgb-u8-contiguous"
+peak_error_limit = 4
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file9_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file9_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file10/component-0"
+reference = "files/reference_jph/jph_10_0.pgm"
+component = 0
+width = 256
+height = 256
+components = 1
+bits_per_sample = 8
+rendered_colour_space = "none"
+reference_layout = "pgm-grey-u8"
+peak_error_limit = 0
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file10/component-1"
+reference = "files/reference_jph/jph_10_1.pgm"
+component = 1
+width = 256
+height = 256
+components = 1
+bits_per_sample = 8
+rendered_colour_space = "none"
+reference_layout = "pgm-grey-u8"
+peak_error_limit = 0
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file10/component-2"
+reference = "files/reference_jph/jph_10_2.pgm"
+component = 2
+width = 256
+height = 256
+components = 1
+bits_per_sample = 8
+rendered_colour_space = "none"
+reference_layout = "pgm-grey-u8"
+peak_error_limit = 0
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file10/component-3"
+reference = "files/reference_jph/jph_10_3.pgm"
+component = 3
+width = 256
+height = 256
+components = 1
+bits_per_sample = 8
+rendered_colour_space = "none"
+reference_layout = "pgm-grey-u8"
+peak_error_limit = 0
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b12.jph"
+b_magb = 12
+
+[[rendered_pixel_comparison.jph_cases]]
+id = "annex-g/jph/file10/component-4"
+reference = "files/reference_jph/jph_10_4.pgm"
+component = 4
+width = 256
+height = 256
+components = 1
+bits_per_sample = 8
+rendered_colour_space = "none"
+reference_layout = "pgm-grey-u8"
+peak_error_limit = 0
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b11.jph"
+b_magb = 11
+
+[[rendered_pixel_comparison.jph_cases.variants]]
+input = "files/testfiles_jph/file10_b12.jph"
+b_magb = 12
 
 [decoded_pixel_comparison]
 pack_id = "jpeg-2000/conformance"

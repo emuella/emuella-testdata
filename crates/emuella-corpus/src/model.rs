@@ -183,6 +183,10 @@ pub struct RenderedPixelComparisonPlan {
     pub clauses: Vec<String>,
     pub retrieval_commit: String,
     pub cases: Vec<RenderedPixelComparisonCase>,
+    /// JPH test files of ISO/IEC 15444-4:2024 G.5, each offered as one or
+    /// more `B_MAGB` variants of the same content.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jph_cases: Vec<RenderedJphCase>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -202,6 +206,53 @@ pub struct RenderedPixelComparisonCase {
     pub rendered_colour_space: RenderedColourSpace,
     pub reference_layout: RenderedReferenceLayout,
     pub peak_error_limit: f64,
+}
+
+/// One JPH test file compared with one reference. `component` is absent for a
+/// rendered sRGB image and names the decoded codestream component for a
+/// per-component reference.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderedJphCase {
+    pub id: String,
+    pub reference: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_some_rendered_u16",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub component: Option<u16>,
+    #[serde(deserialize_with = "deserialize_rendered_u32")]
+    pub width: u32,
+    #[serde(deserialize_with = "deserialize_rendered_u32")]
+    pub height: u32,
+    #[serde(deserialize_with = "deserialize_rendered_u8")]
+    pub components: u8,
+    #[serde(deserialize_with = "deserialize_rendered_u8")]
+    pub bits_per_sample: u8,
+    pub rendered_colour_space: RenderedColourSpace,
+    pub reference_layout: RenderedReferenceLayout,
+    pub peak_error_limit: f64,
+    pub variants: Vec<RenderedJphVariant>,
+}
+
+impl RenderedJphCase {
+    /// Selects the variant with the greatest `B_MAGB` that does not exceed the
+    /// decoder's declared `M_MAGB`; `None` means the case is not applicable.
+    pub fn select_variant(&self, m_magb: u8) -> Option<&RenderedJphVariant> {
+        self.variants
+            .iter()
+            .rev()
+            .find(|variant| variant.b_magb <= m_magb)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderedJphVariant {
+    pub input: String,
+    #[serde(deserialize_with = "deserialize_rendered_u8")]
+    pub b_magb: u8,
 }
 
 /// Deserialises rendered-case integer fields using JSON Schema's mathematical
@@ -228,6 +279,19 @@ where
             "an unsigned 8-bit mathematical integer",
         ))
         .and_then(|value| u8::try_from(value).map_err(de::Error::custom))
+}
+
+fn deserialize_some_rendered_u16<'de, D>(deserializer: D) -> Result<Option<u16>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    deserializer
+        .deserialize_any(RenderedUnsignedIntegerVisitor::new(
+            u64::from(u16::MAX),
+            "an unsigned 16-bit mathematical integer",
+        ))
+        .and_then(|value| u16::try_from(value).map_err(de::Error::custom))
+        .map(Some)
 }
 
 struct RenderedUnsignedIntegerVisitor {
@@ -302,6 +366,10 @@ mod tests {
                 deserialize_rendered_u8(F64Deserializer::<Error>::new(value)).is_err(),
                 "u8 visitor accepted {value}"
             );
+            assert!(
+                deserialize_some_rendered_u16(F64Deserializer::<Error>::new(value)).is_err(),
+                "u16 visitor accepted {value}"
+            );
         }
     }
 }
@@ -310,12 +378,17 @@ mod tests {
 pub enum RenderedColourSpace {
     #[serde(rename = "sRGB")]
     Srgb,
+    /// No colour conversion: one decoded codestream component is compared.
+    #[serde(rename = "none")]
+    NoConversion,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub enum RenderedReferenceLayout {
     TiffRgbU8Contiguous,
+    /// Binary (`P5`) PGM with a maximum value of 255.
+    PgmGreyU8,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

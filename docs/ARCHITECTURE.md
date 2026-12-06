@@ -38,11 +38,13 @@ terms require acknowledgement or manual acquisition is resolved by the user,
 then verified locally.
 
 Rendered-pixel comparisons are a sibling contract to native component
-comparisons. The initial Annex G contract binds a locked JP2 input and TIFF
-reference by inventory path, describes one full-frame 8-bit sRGB result, and
-sets one inclusive aggregate peak-error limit. It does not select a native
-component, reduction or region, prescribe interpolation, or record decoded
-pixels, decoded digests, per-pixel results or mean-squared error. A dedicated
+comparisons. The Annex G contract binds each locked JP2 input, and each JPH
+input variant with its `B_MAGB` value, to a TIFF or PGM reference by inventory
+path. A full-image case describes one full-frame 8-bit sRGB result; a JPH
+component case selects one codestream component without colour conversion.
+Each case sets one inclusive aggregate peak-error limit. The contract does not
+prescribe a reduction, region or interpolation, or record decoded pixels,
+decoded digests, per-pixel results or mean-squared error. A dedicated
 codec worker or runner must execute this plan later against an already
 materialised and verified pack; the catalogue neither acquires missing data
 nor supplies a decoder fallback.
