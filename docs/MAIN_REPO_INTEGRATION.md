@@ -49,7 +49,8 @@ records bind one listed reference component each, and their IDs end with
 codestream to pass (B.2.4 and B.2.5). One codestream may appear
 in several classes, and in several Class 1 or Class 1HF records for different
 components, but belongs to one profile and to at most one record per class and
-component. A reference is bound at most once for each decoder family. Validate
+component. A reference is bound by at most one record, except that the Class
+1HF reference set is shared by one J2K and one HTJ2K record (Table C.8). Validate
 both paths against the locked inventory
 before opening either asset. Compare logical component samples after any
 required output normalisation; file-byte equality is not the comparison
@@ -135,16 +136,30 @@ belong only to Class 0, the only class for which Part 4 offers alternative
 references (B.2.2 and B.2.5). Alternatives, like scalar cases, admit
 reductions of zero to five levels.
 
-When the plan supplies a `derived_set`, match its declared set, profile,
-compliance class, and coding mode to the decoder capability being qualified.
+When the plan supplies a `derived_set`, match its declared set (`id`: `"DS0"`
+or `"DS1"`), profile, compliance class (`compliance_class`: `"0"` or `"1"`,
+the same strings as native records), and coding mode to the decoder capability
+being qualified. DS0 is the Profile-0 set and DS1 the Profile-1 set (Table 1);
+each DS0 set is a subset of the corresponding DS1 set (6.1), so a DS1 claim at
+a class also requires the DS0 cases at that class, and the catalogue rejects a
+DS1 set without the DS0 set of the same class.
 For each case point, use the caller-declared `M_MAGB` capability to select the
 variant with the greatest `B_MAGB` that does not exceed it. A case is not
 applicable when no variant satisfies that rule; do not substitute the nearest
 higher variant. `M_MAGB` belongs to the decoder claim and is deliberately not
 fixed by the catalogue, even when a particular qualification run uses 18.
 
-Each derived-set case resolves its `reference_case_id` to exactly one scalar
-case or choice group in the same plan. The selected variant then supplies the
+Each derived-set case resolves its `reference_case_id` to exactly one J2K
+scalar case or choice group of the same class and profile in the same plan;
+the BSET codestreams were transcoded from those J2K test codestreams, and
+every J2K record of that class and profile is reused, at most once per coding
+mode. A Class 0 derived case compares component 0 through its Class 0 record.
+A Class 1 derived case binds one component, its ID ends with
+`/component-<component>` and its reference is the Class 1 record for that
+component, so a Class 1 claim requires every component case of a codestream
+to pass. Cases for different components or classes share one BSET input; an
+input names one set, case, coding mode and `B_MAGB`, and never a native
+record's input. The selected variant then supplies the
 final inclusive peak-error and mean-squared-error limits for every required
 component or every reference alternative. These are complete comparison
 limits, including any applicable Part 4 addition, rather than deltas for the
@@ -162,14 +177,26 @@ For suite schema version 1 compatibility, plans without `derived_sets` may omit
 A non-empty `derived_sets` array requires the complete normalisation contract,
 and catalogue validation fails closed when it is absent or altered.
 
-The DS0 contract is based on ISO/IEC 15444-4:2024 | ITU-T T.803 (V3), B.2 and
-B.2.2 to B.2.5 (PDF pages 24 to 26), C.2.1 and Tables C.1 and C.1bis (PDF pages
-31 and 32), at retrieval revision
+The derived-set contracts are based on ISO/IEC 15444-4:2024 | ITU-T T.803
+(V3), 6.1, 6.2 and Table 1 (PDF page 16), B.2 and B.2.2 to B.2.5 (PDF pages 24
+to 26), C.2.1 and Tables C.1 and C.1bis (PDF pages 31 and 32), C.2.2.3 and
+Tables C.4 and C.4bis (PDF pages 35 and 36), C.2.3.3 and Table C.6 (PDF page
+37), and C.2.4.3 and Table C.7 (PDF page 38), at retrieval revision
 `725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7` and reviewed bundle revision
-`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. The DS0 derived set records only
-the Class 0 Profile-0 points. The Class 1 HTJ2K derived points, which add the
-Table C.1bis (Profile 0) and Table C.4bis (Profile 1) allowances to the Table
-C.6 and C.7 limits, remain outside this contract, as do DS1 and Annex G.
+`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. The plan records four sets: DS0
+and DS1 at Class 0 and Class 1. Table C.1bis lists the DS0 BSETs and their
+additions, which apply to Table C.1 at Class 0 (C.2.1.3) and Table C.6 at
+Class 1 (C.2.3.3); Table C.4bis lists the DS1 BSETs, whose additions apply to
+Table C.4 at Class 0 (C.2.2.3) and Table C.7 at Class 1 (C.2.4.3). Profile 1
+has no HTMIX BSET. Each final limit is the base record's limit plus the BSET
+addition for its component, with the peak addition scaled by `2^(D - Dref)`
+and rounded up and the MSE addition scaled by `4^(D - Dref)`, where `D` is the
+base record's reference bit depth and `Dref` the row's reference depth. The
+catalogue holds the BSET additions once and recomputes every derived limit in
+exact decimal arithmetic. The C.4bis note names Table C.6 where C.2.4.3 names
+Table C.7; every C.4bis reference depth is 8 and the only 12-bit Table C.7
+reference, P1.04, has no addition, so the reading cannot change a limit.
+Annex G remains outside the derived-set contracts.
 
 The Class 0 Profile-1 records (P1.01 to P1.07) transcribe C.2.2, C.2.2.1 to
 C.2.2.3 and Table C.4 (PDF pages 35 and 36) at the same retrieval revision,
@@ -204,7 +231,13 @@ each with its own limits. A J2K claim at Class 1HF therefore requires the
 three J2K records to pass, and an HTJ2K claim the three HTJ2K records. These
 are the only HTJ2K records outside a derived set: Table C.8 states their limits
 directly, so no `B_MAGB` variant selection applies, while Cclass 1HFh itself
-requires the decoder to claim `M_MAGB` of at least 20 (Table A.3). A record's
+requires the decoder to claim `M_MAGB` of at least 20 (Table A.3). Each HTJ2K
+record therefore carries `minimum_m_magb = 20` and the codestream's
+`b_magb = 14`, which its CAP marker segment signals (ISO/IEC 15444-15:2019
+A.3.7, PDF page 37, retrieval revision
+`10baf9472429d52f5d6b5f9b7a892dbed395b1db`); J2K records carry neither field.
+Run the HTJ2K records only for a decoder claiming at least `minimum_m_magb`,
+which also covers the codestream's `b_magb` (6.2). A record's
 decoder must match the format the suite's inspection plan assigns to its
 input. Every Class 1HF reference is 12-bit, unsigned, 128 x 128, unreduced and
 unwindowed; Table C.8 has no signedness column, and both codestreams' SIZ

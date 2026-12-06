@@ -1,9 +1,9 @@
 use crate::model::{
     AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelComplianceClass,
     DecodedPixelDecoder, DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId,
-    DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep, InspectionExpectation,
-    InspectionFormat, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
-    ReviewState, SuiteManifest,
+    DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep, InspectionClassification,
+    InspectionExpectation, InspectionFormat, PackKind, PackManifest, RenderedColourSpace,
+    RenderedReferenceLayout, ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -410,263 +410,269 @@ impl Catalogue {
     }
 }
 
-struct ExpectedDs0Case {
-    reference_number: &'static str,
+/// One component's addition to a base Annex C limit, from ISO/IEC 15444-4:2024 Table C.1bis
+/// or Table C.4bis. The MSE addition is decimal text so scaling stays exact.
+#[derive(Clone, Copy)]
+struct BsetAddition {
+    peak_error: u64,
+    mean_squared_error: &'static str,
+}
+
+/// One HTJ2K BSET codestream row: its Part 4 case number, coding mode, B_MAGB, the reference
+/// bit depth its additions apply at, and one addition per codestream component.
+struct BsetRow {
+    number: u8,
     coding_mode: DecodedPixelDerivedSetCodingMode,
-    variants: &'static [ExpectedDs0Variant],
-}
-
-struct ExpectedDs0Variant {
     b_magb: u8,
-    peak_error_limit: u64,
-    mean_squared_error_limit: f64,
+    reference_depth: u8,
+    components: &'static [BsetAddition],
 }
 
-// Fail-closed transcription of the Class-0 Profile-0 DS0 BSET matrix and final
-// inclusive limits from ISO/IEC 15444-4:2024, Tables C.1 and C.1bis (PDF pages
-// 31 and 32). Limits include the bit-depth-scaled Part 4 additions.
-const DS0_EXPECTED_CASES: &[ExpectedDs0Case] = &[
-    ExpectedDs0Case {
-        reference_number: "01",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "02",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 1,
-                mean_squared_error_limit: 0.001,
-            },
-            ExpectedDs0Variant {
-                b_magb: 12,
-                peak_error_limit: 0,
-                mean_squared_error_limit: 0.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "03",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 17,
-                mean_squared_error_limit: 0.15,
-            },
-            ExpectedDs0Variant {
-                b_magb: 14,
-                peak_error_limit: 0,
-                mean_squared_error_limit: 0.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "04",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 35,
-                mean_squared_error_limit: 55.9,
-            },
-            ExpectedDs0Variant {
-                b_magb: 12,
-                peak_error_limit: 33,
-                mean_squared_error_limit: 55.8,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "05",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 54,
-                mean_squared_error_limit: 68.0,
-            },
-            ExpectedDs0Variant {
-                b_magb: 12,
-                peak_error_limit: 54,
-                mean_squared_error_limit: 68.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "06",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 266,
-                mean_squared_error_limit: 1035.96875,
-            },
-            ExpectedDs0Variant {
-                b_magb: 15,
-                peak_error_limit: 109,
-                mean_squared_error_limit: 743.0,
-            },
-            ExpectedDs0Variant {
-                b_magb: 18,
-                peak_error_limit: 109,
-                mean_squared_error_limit: 743.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "06",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtMix,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 109,
-                mean_squared_error_limit: 743.0,
-            },
-            ExpectedDs0Variant {
-                b_magb: 18,
-                peak_error_limit: 109,
-                mean_squared_error_limit: 743.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "07",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 13,
-                mean_squared_error_limit: 0.43765625,
-            },
-            ExpectedDs0Variant {
-                b_magb: 15,
-                peak_error_limit: 11,
-                mean_squared_error_limit: 0.34029296875,
-            },
-            ExpectedDs0Variant {
-                b_magb: 16,
-                peak_error_limit: 10,
-                mean_squared_error_limit: 0.34,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "08",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 10,
-                mean_squared_error_limit: 6.89578125,
-            },
-            ExpectedDs0Variant {
-                b_magb: 15,
-                peak_error_limit: 7,
-                mean_squared_error_limit: 6.72,
-            },
-            ExpectedDs0Variant {
-                b_magb: 16,
-                peak_error_limit: 7,
-                mean_squared_error_limit: 6.72,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "09",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 4,
-            mean_squared_error_limit: 1.47,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "10",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 10,
-            mean_squared_error_limit: 2.84,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "11",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 10,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "12",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "13",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "14",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "15",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[
-            ExpectedDs0Variant {
-                b_magb: 11,
-                peak_error_limit: 17,
-                mean_squared_error_limit: 0.15,
-            },
-            ExpectedDs0Variant {
-                b_magb: 14,
-                peak_error_limit: 0,
-                mean_squared_error_limit: 0.0,
-            },
-        ],
-    },
-    ExpectedDs0Case {
-        reference_number: "15",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtMix,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 8,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
-    ExpectedDs0Case {
-        reference_number: "16",
-        coding_mode: DecodedPixelDerivedSetCodingMode::HtOnly,
-        variants: &[ExpectedDs0Variant {
-            b_magb: 11,
-            peak_error_limit: 0,
-            mean_squared_error_limit: 0.0,
-        }],
-    },
+const fn add(peak_error: u64, mean_squared_error: &'static str) -> BsetAddition {
+    BsetAddition {
+        peak_error,
+        mean_squared_error,
+    }
+}
+
+const NONE: BsetAddition = add(0, "0");
+const HTONLY: DecodedPixelDerivedSetCodingMode = DecodedPixelDerivedSetCodingMode::HtOnly;
+const HTMIX: DecodedPixelDerivedSetCodingMode = DecodedPixelDerivedSetCodingMode::HtMix;
+
+const fn row(
+    number: u8,
+    coding_mode: DecodedPixelDerivedSetCodingMode,
+    b_magb: u8,
+    reference_depth: u8,
+    components: &'static [BsetAddition],
+) -> BsetRow {
+    BsetRow {
+        number,
+        coding_mode,
+        b_magb,
+        reference_depth,
+        components,
+    }
+}
+
+// Fail-closed transcription of the DS0 BSET rows of ISO/IEC 15444-4:2024 Table C.1bis
+// (PDF page 32), ordered by case number, coding mode and B_MAGB. C.2.1.3 adds them to
+// Table C.1 for Class 0 and C.2.3.3 adds them to Table C.6 for Class 1.
+const DS0_BSET_ROWS: &[BsetRow] = &[
+    row(1, HTONLY, 11, 8, &[NONE]),
+    row(2, HTONLY, 11, 8, &[add(1, "0.001")]),
+    row(2, HTONLY, 12, 8, &[NONE]),
+    row(3, HTONLY, 11, 4, &[add(17, "0.15")]),
+    row(3, HTONLY, 14, 4, &[NONE]),
+    row(
+        4,
+        HTONLY,
+        11,
+        8,
+        &[add(2, "0.1"), add(2, "0.1"), add(2, "0.1")],
+    ),
+    row(4, HTONLY, 12, 8, &[NONE, NONE, NONE]),
+    row(
+        5,
+        HTONLY,
+        11,
+        8,
+        &[NONE, add(1, "0.001"), add(1, "0.001"), add(2, "0.001")],
+    ),
+    row(5, HTONLY, 12, 8, &[NONE, NONE, NONE, NONE]),
+    row(
+        6,
+        HTONLY,
+        11,
+        12,
+        &[add(2500, "75000"), NONE, NONE, add(200, "2000")],
+    ),
+    row(6, HTONLY, 15, 12, &[NONE, NONE, NONE, add(12, "10.0")]),
+    row(6, HTONLY, 18, 12, &[NONE, NONE, NONE, NONE]),
+    row(6, HTMIX, 11, 12, &[NONE, NONE, NONE, add(200, "2000")]),
+    row(6, HTMIX, 18, 12, &[NONE, NONE, NONE, NONE]),
+    row(
+        7,
+        HTONLY,
+        11,
+        12,
+        &[add(40, "25.0"), add(40, "25.0"), add(50, "25.0")],
+    ),
+    row(
+        7,
+        HTONLY,
+        15,
+        12,
+        &[add(2, "0.075"), add(2, "0.05"), add(2, "0.075")],
+    ),
+    row(7, HTONLY, 16, 12, &[NONE, NONE, NONE]),
+    row(
+        8,
+        HTONLY,
+        11,
+        12,
+        &[add(40, "45.0"), add(40, "30.0"), add(40, "45.0")],
+    ),
+    row(8, HTONLY, 15, 12, &[NONE, add(1, "0.001"), NONE]),
+    row(8, HTONLY, 16, 12, &[NONE, NONE, NONE]),
+    row(9, HTONLY, 11, 8, &[NONE]),
+    row(10, HTONLY, 11, 8, &[NONE, NONE, NONE]),
+    row(11, HTONLY, 10, 8, &[NONE]),
+    row(12, HTONLY, 11, 8, &[NONE]),
+    row(13, HTONLY, 11, 8, &[NONE, NONE, NONE, NONE]),
+    row(14, HTONLY, 11, 8, &[NONE, NONE, NONE]),
+    row(15, HTONLY, 11, 4, &[add(17, "0.15")]),
+    row(15, HTONLY, 14, 4, &[NONE]),
+    row(15, HTMIX, 8, 4, &[NONE]),
+    row(16, HTONLY, 11, 8, &[NONE]),
 ];
+
+// Fail-closed transcription of the DS1 BSET rows of ISO/IEC 15444-4:2024 Table C.4bis
+// (PDF page 36), in the same order. C.2.2.3 adds them to Table C.4 for Class 0 and
+// C.2.4.3 adds them to Table C.7 for Class 1. Every row's reference depth is 8, so the
+// note's mention of Table C.6 instead of Table C.7 cannot change any limit.
+const DS1_BSET_ROWS: &[BsetRow] = &[
+    row(1, HTONLY, 11, 8, &[add(1, "0.001")]),
+    row(1, HTONLY, 12, 8, &[NONE]),
+    row(
+        2,
+        HTONLY,
+        11,
+        8,
+        &[add(2, "0.1"), add(2, "0.1"), add(2, "0.1")],
+    ),
+    row(2, HTONLY, 12, 8, &[NONE, NONE, NONE]),
+    row(
+        3,
+        HTONLY,
+        11,
+        8,
+        &[NONE, add(1, "0.03"), add(2, "0.05"), add(2, "0.001")],
+    ),
+    row(3, HTONLY, 12, 8, &[NONE, NONE, NONE, NONE]),
+    row(4, HTONLY, 9, 8, &[NONE]),
+    row(5, HTONLY, 11, 8, &[NONE, NONE, NONE]),
+    row(6, HTONLY, 11, 8, &[NONE, NONE, NONE]),
+    row(7, HTONLY, 11, 8, &[NONE, NONE]),
+];
+
+fn bset_rows(set: DecodedPixelDerivedSetId) -> &'static [BsetRow] {
+    match set {
+        DecodedPixelDerivedSetId::Ds0 => DS0_BSET_ROWS,
+        DecodedPixelDerivedSetId::Ds1 => DS1_BSET_ROWS,
+    }
+}
+
+fn coding_mode_names(mode: DecodedPixelDerivedSetCodingMode) -> (&'static str, &'static str) {
+    match mode {
+        DecodedPixelDerivedSetCodingMode::HtOnly => ("htonly", "ht"),
+        DecodedPixelDerivedSetCodingMode::HtMix => ("htmix", "hm"),
+    }
+}
+
+/// A non-negative decimal held exactly as `mantissa / 10^scale`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ExactDecimal {
+    mantissa: u128,
+    scale: u32,
+}
+
+impl ExactDecimal {
+    fn parse(text: &str) -> Option<Self> {
+        let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+        if whole.is_empty()
+            || !whole.bytes().all(|byte| byte.is_ascii_digit())
+            || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return None;
+        }
+        let mut mantissa = 0_u128;
+        for byte in whole.bytes().chain(fraction.bytes()) {
+            mantissa = mantissa
+                .checked_mul(10)?
+                .checked_add(u128::from(byte - b'0'))?;
+        }
+        Some(Self {
+            mantissa,
+            scale: u32::try_from(fraction.len()).ok()?,
+        })
+    }
+
+    /// Rust prints a finite `f64` as the shortest decimal that reads back to it, which is the
+    /// decimal a TOML record wrote.
+    fn from_f64(value: f64) -> Option<Self> {
+        if !value.is_finite() || value < 0.0 {
+            return None;
+        }
+        Self::parse(&format!("{value}"))
+    }
+
+    fn rescale(self, scale: u32) -> Option<u128> {
+        self.mantissa
+            .checked_mul(10_u128.checked_pow(scale.checked_sub(self.scale)?)?)
+    }
+
+    fn checked_add(self, other: Self) -> Option<Self> {
+        let scale = self.scale.max(other.scale);
+        Some(Self {
+            mantissa: self.rescale(scale)?.checked_add(other.rescale(scale)?)?,
+            scale,
+        })
+    }
+
+    /// Multiplies by `4^exponent`; `1/4 = 25/100`, so negative powers stay exact.
+    fn scale_by_power_of_four(self, exponent: i32) -> Option<Self> {
+        let magnitude = exponent.unsigned_abs();
+        if exponent >= 0 {
+            Some(Self {
+                mantissa: self.mantissa.checked_mul(4_u128.checked_pow(magnitude)?)?,
+                scale: self.scale,
+            })
+        } else {
+            Some(Self {
+                mantissa: self.mantissa.checked_mul(25_u128.checked_pow(magnitude)?)?,
+                scale: self.scale.checked_add(magnitude.checked_mul(2)?)?,
+            })
+        }
+    }
+
+    fn to_f64(self) -> Option<f64> {
+        let digits = self.mantissa.to_string();
+        let scale = usize::try_from(self.scale).ok()?;
+        let padded = format!("{digits:0>width$}", width = scale + 1);
+        let (whole, fraction) = padded.split_at(padded.len() - scale);
+        format!("{whole}.{fraction}0").parse().ok()
+    }
+}
+
+/// Final inclusive limits for one compared component: its base Annex C limit plus the BSET
+/// addition, with the peak addition scaled by `2^(D - Dref)` and rounded up and the MSE
+/// addition scaled by `4^(D - Dref)` (ISO/IEC 15444-4:2024 Tables C.1bis and C.4bis), where
+/// `D` is the base record's reference bit depth and `Dref` the row's reference depth.
+fn derived_limits(
+    base_peak_error: u64,
+    base_mean_squared_error: f64,
+    depth: u8,
+    reference_depth: u8,
+    addition: BsetAddition,
+) -> Option<(u64, f64)> {
+    let exponent = i32::from(depth) - i32::from(reference_depth);
+    let magnitude = exponent.unsigned_abs();
+    let peak_error = if exponent >= 0 {
+        addition
+            .peak_error
+            .checked_mul(1_u64.checked_shl(magnitude)?)?
+    } else {
+        let divisor = 1_u64.checked_shl(magnitude)?;
+        addition.peak_error.div_ceil(divisor)
+    };
+    let mean_squared_error = ExactDecimal::from_f64(base_mean_squared_error)?
+        .checked_add(
+            ExactDecimal::parse(addition.mean_squared_error)?.scale_by_power_of_four(exponent)?,
+        )?
+        .to_f64()?;
+    Some((base_peak_error.checked_add(peak_error)?, mean_squared_error))
+}
 
 fn validate_rendered_pixel_comparison_plan(
     suite: &SuiteManifest,
@@ -1003,15 +1009,19 @@ fn inspection_format_matches(
     inspection
         .classifications
         .iter()
-        .filter(|classification| {
-            classification.path.as_deref() == Some(input)
-                || classification
-                    .path_prefix
-                    .as_deref()
-                    .is_some_and(|prefix| input.starts_with(prefix))
-        })
+        .filter(|classification| classification_matches(classification, input))
         .map(|classification| classification.format)
         .eq([expected])
+}
+
+/// Reports whether an inspection classification names `path` exactly or by prefix. The
+/// inspection plan and every decoder assignment share this one rule.
+fn classification_matches(classification: &InspectionClassification, path: &str) -> bool {
+    classification.path.as_deref() == Some(path)
+        || classification
+            .path_prefix
+            .as_deref()
+            .is_some_and(|prefix| path.starts_with(prefix))
 }
 
 fn has_ascii_graphic(value: &str) -> bool {
@@ -1100,9 +1110,9 @@ fn validate_decoded_pixel_comparison_plan(
         .collect::<BTreeMap<_, _>>();
     let mut case_ids = BTreeSet::new();
     let mut inputs = DecodedInputRegistry::default();
-    // Table C.8 binds one Class 1HF reference set to a J2K and an HTJ2K codestream, so a
-    // reference is unique per decoder rather than across the plan.
-    let mut reference_paths = BTreeSet::new();
+    // Table C.8 binds one Class 1HF reference set to a J2K and an HTJ2K codestream, so only a
+    // Class 1HF reference may be shared, and then only once per decoder.
+    let mut reference_paths = BTreeMap::new();
     for case in &comparison.cases {
         validate_id("decoded-pixel case", &case.id)?;
         if !case_ids.insert(case.id.as_str()) {
@@ -1130,6 +1140,7 @@ fn validate_decoded_pixel_comparison_plan(
             case.decoder,
             &case.input,
         )?;
+        validate_htj2k_magnitude_bounds(suite, case)?;
         inputs.register(
             suite,
             &case.input,
@@ -1149,12 +1160,13 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id, case.id
             ))
         })?;
-        if !reference_paths.insert((case.decoder, case.reference.as_str())) {
-            return Err(CatalogueError::message(format!(
-                "suite {} repeats decoded-pixel reference {} for one decoder",
-                suite.id, case.reference
-            )));
-        }
+        bind_reference(
+            suite,
+            &mut reference_paths,
+            &case.reference,
+            case.decoder,
+            case.compliance_class,
+        )?;
         if Path::new(&input.path)
             .extension()
             .and_then(|extension| extension.to_str())
@@ -1270,12 +1282,13 @@ fn validate_decoded_pixel_comparison_plan(
                         suite.id, group.id, alternative.id
                     ))
                 })?;
-            if !reference_paths.insert((group.decoder, alternative.reference.as_str())) {
-                return Err(CatalogueError::message(format!(
-                    "suite {} repeats decoded-pixel reference {} for one decoder",
-                    suite.id, alternative.reference
-                )));
-            }
+            bind_reference(
+                suite,
+                &mut reference_paths,
+                &alternative.reference,
+                group.decoder,
+                group.compliance_class,
+            )?;
             if Path::new(&reference.path)
                 .extension()
                 .and_then(|extension| extension.to_str())
@@ -1300,6 +1313,20 @@ fn validate_decoded_pixel_comparison_plan(
             }
         }
     }
+    validate_derived_sets(suite, comparison, &inventory, &mut case_ids, &inputs)
+}
+
+/// Binds each ISO/IEC 15444-4:2024 Table 1 derived set to its canonical Table C.1bis or
+/// Table C.4bis BSET matrix. A derived case reuses the limits of one J2K record at the same
+/// class and profile, adding the scaled BSET allowance; Class 0 compares the first component
+/// and Class 1 compares each component through its own case.
+fn validate_derived_sets<'a>(
+    suite: &SuiteManifest,
+    comparison: &'a crate::model::DecodedPixelComparisonPlan,
+    inventory: &BTreeMap<&str, &AssetRecord>,
+    case_ids: &mut BTreeSet<&'a str>,
+    inputs: &DecodedInputRegistry<'a>,
+) -> Result<(), CatalogueError> {
     let base_cases = comparison
         .cases
         .iter()
@@ -1310,18 +1337,22 @@ fn validate_decoded_pixel_comparison_plan(
         .iter()
         .map(|group| (group.id.as_str(), group))
         .collect::<BTreeMap<_, _>>();
-    let mut derived_set_ids = BTreeSet::new();
+    let mut derived_points = BTreeSet::new();
     let mut derived_case_keys = BTreeSet::new();
     for derived_set in &comparison.derived_sets {
-        if !derived_set_ids.insert(derived_set.id) {
+        let set_name = match derived_set.id {
+            DecodedPixelDerivedSetId::Ds0 => "DS0",
+            DecodedPixelDerivedSetId::Ds1 => "DS1",
+        };
+        let class = derived_set.compliance_class;
+        if !derived_points.insert((derived_set.id, class)) {
             return Err(CatalogueError::message(format!(
-                "suite {} repeats decoded-pixel derived set {:?}",
-                suite.id, derived_set.id
+                "suite {} repeats decoded-pixel derived set {set_name} for one compliance class",
+                suite.id
             )));
         }
-        if derived_set.id != DecodedPixelDerivedSetId::Ds0
-            || derived_set.profile != 0
-            || derived_set.compliance_class != 0
+        if derived_set.profile != derived_set.id.profile()
+            || class == DecodedPixelComplianceClass::Class1Hf
             || derived_set.selection
                 != DecodedPixelDerivedSetSelection::GreatestBMagbNotExceedingMMagb
             || derived_set.cases.is_empty()
@@ -1331,32 +1362,83 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id
             )));
         }
-        let expected_case_ids = DS0_EXPECTED_CASES
-            .iter()
-            .map(|case| {
-                let mode = match case.coding_mode {
-                    DecodedPixelDerivedSetCodingMode::HtOnly => "htonly",
-                    DecodedPixelDerivedSetCodingMode::HtMix => "htmix",
-                };
-                format!(
-                    "annex-c/class0-profile0/ds0-{mode}/p0-{}",
-                    case.reference_number
-                )
-            })
-            .collect::<BTreeSet<_>>();
+        let profile = derived_set.profile;
+        let point = class.conformance_point(profile);
+        let rows = bset_rows(derived_set.id);
+        let mut expected_cases = BTreeMap::new();
+        for bset_row in rows {
+            let (mode_name, _) = coding_mode_names(bset_row.coding_mode);
+            let stem = format!(
+                "annex-c/{point}/ds{profile}-{mode_name}/p{profile}-{:02}",
+                bset_row.number
+            );
+            let reference = format!("annex-c/{point}/p{profile}-{:02}", bset_row.number);
+            let components = match class {
+                DecodedPixelComplianceClass::Class0 => vec![(stem, reference)],
+                _ => (0..bset_row.components.len())
+                    .map(|component| {
+                        (
+                            format!("{stem}/component-{component}"),
+                            format!("{reference}/component-{component}"),
+                        )
+                    })
+                    .collect(),
+            };
+            for (case_id, reference) in components {
+                expected_cases
+                    .entry(case_id)
+                    .or_insert_with(|| (reference, bset_row.coding_mode, Vec::new()))
+                    .2
+                    .push(bset_row);
+            }
+        }
         let actual_case_ids = derived_set
             .cases
             .iter()
             .map(|case| case.id.as_str())
             .collect::<BTreeSet<_>>();
-        if actual_case_ids
-            != expected_case_ids
+        if actual_case_ids.len() != derived_set.cases.len()
+            || !actual_case_ids
                 .iter()
-                .map(String::as_str)
-                .collect::<BTreeSet<_>>()
+                .copied()
+                .eq(expected_cases.keys().map(String::as_str))
         {
             return Err(CatalogueError::message(format!(
-                "suite {} DS0 Class-0 Profile-0 contract does not contain the exact 18 HTONLY and HTMIX case points",
+                "suite {} {set_name} {point} contract does not contain the exact canonical HTONLY and HTMIX case points",
+                suite.id
+            )));
+        }
+        // The BSETs were transcoded from the J2K test codestreams (ISO/IEC 15444-4:2024 6.1),
+        // so the set must reuse every J2K record of its class and profile and nothing else;
+        // this also confines each `reference_case_id` to a J2K record.
+        let expected_references = expected_cases
+            .values()
+            .map(|(reference, _, _)| reference.as_str())
+            .collect::<BTreeSet<_>>();
+        let native_references = comparison
+            .cases
+            .iter()
+            .filter(|case| {
+                case.decoder == DecodedPixelDecoder::J2k
+                    && case.compliance_class == class
+                    && case.profile == profile
+            })
+            .map(|case| case.id.as_str())
+            .chain(
+                comparison
+                    .choice_groups
+                    .iter()
+                    .filter(|group| {
+                        group.decoder == DecodedPixelDecoder::J2k
+                            && group.compliance_class == class
+                            && group.profile == profile
+                    })
+                    .map(|group| group.id.as_str()),
+            )
+            .collect::<BTreeSet<_>>();
+        if expected_references != native_references {
+            return Err(CatalogueError::message(format!(
+                "suite {} {set_name} {point} references do not cover exactly the J2K records of that class and profile",
                 suite.id
             )));
         }
@@ -1381,27 +1463,18 @@ fn validate_decoded_pixel_comparison_plan(
                     suite.id, derived_case.reference_case_id
                 )));
             }
-            let reference_number = derived_case
-                .reference_case_id
-                .strip_prefix("annex-c/class0-profile0/p0-")
-                .filter(|number| {
-                    number.len() == 2 && number.bytes().all(|byte| byte.is_ascii_digit())
-                })
+            let (expected_reference, expected_mode, expected_rows) = expected_cases
+                .get(derived_case.id.as_str())
                 .ok_or_else(|| {
                     CatalogueError::message(format!(
-                        "suite {} derived-set case {} does not reference a Class-0 Profile-0 case",
+                        "suite {} derived-set case {} is absent from the canonical {set_name} matrix",
                         suite.id, derived_case.id
                     ))
                 })?;
-            let expected_case_id = match derived_case.coding_mode {
-                DecodedPixelDerivedSetCodingMode::HtOnly => {
-                    format!("annex-c/class0-profile0/ds0-htonly/p0-{reference_number}")
-                }
-                DecodedPixelDerivedSetCodingMode::HtMix => {
-                    format!("annex-c/class0-profile0/ds0-htmix/p0-{reference_number}")
-                }
-            };
-            if derived_case.id != expected_case_id || derived_case.variants.is_empty() {
+            if derived_case.reference_case_id != *expected_reference
+                || derived_case.coding_mode != *expected_mode
+                || derived_case.variants.is_empty()
+            {
                 return Err(CatalogueError::message(format!(
                     "suite {} derived-set case {} has an inconsistent identity or no variants",
                     suite.id, derived_case.id
@@ -1415,30 +1488,14 @@ fn validate_decoded_pixel_comparison_plan(
                     suite.id, derived_case.id
                 )));
             }
-            let expected_case = DS0_EXPECTED_CASES
-                .iter()
-                .find(|expected| {
-                    expected.reference_number == reference_number
-                        && expected.coding_mode == derived_case.coding_mode
-                })
-                .ok_or_else(|| {
-                    CatalogueError::message(format!(
-                        "suite {} derived-set case {} is absent from the canonical DS0 matrix",
-                        suite.id, derived_case.id
-                    ))
-                })?;
-            if derived_case.variants.len() != expected_case.variants.len() {
+            if derived_case.variants.len() != expected_rows.len() {
                 return Err(CatalogueError::message(format!(
-                    "suite {} derived-set case {} does not contain the canonical DS0 variant matrix",
+                    "suite {} derived-set case {} does not contain the canonical {set_name} variant matrix",
                     suite.id, derived_case.id
                 )));
             }
             let mut previous_b_magb = None;
-            for (variant, expected_variant) in derived_case
-                .variants
-                .iter()
-                .zip(expected_case.variants.iter())
-            {
+            for (variant, bset_row) in derived_case.variants.iter().zip(expected_rows.iter()) {
                 validate_relative_path("decoded-pixel derived-set input", &variant.input)?;
                 if previous_b_magb.is_some_and(|previous| previous >= variant.b_magb) {
                     return Err(CatalogueError::message(format!(
@@ -1447,53 +1504,86 @@ fn validate_decoded_pixel_comparison_plan(
                     )));
                 }
                 previous_b_magb = Some(variant.b_magb);
-                if !inputs.paths.insert(variant.input.as_str()) {
-                    return Err(CatalogueError::message(format!(
-                        "suite {} repeats decoded-pixel input {}",
-                        suite.id, variant.input
-                    )));
-                }
                 let input = inventory.get(variant.input.as_str()).ok_or_else(|| {
                     CatalogueError::message(format!(
                         "suite {} derived-set case {} input is absent from the locked inventory",
                         suite.id, derived_case.id
                     ))
                 })?;
-                let mode_prefix = match derived_case.coding_mode {
-                    DecodedPixelDerivedSetCodingMode::HtOnly => "ht",
-                    DecodedPixelDerivedSetCodingMode::HtMix => "hm",
-                };
+                let (_, file_mode) = coding_mode_names(bset_row.coding_mode);
+                let number = bset_row.number;
                 let expected_input = format!(
-                    "files/htj2k_bsets_profile0/p0_{reference_number}_bset/ds0_{mode_prefix}_{reference_number}_b{}.j2k",
-                    expected_variant.b_magb
+                    "files/htj2k_bsets_profile{profile}/p{profile}_{number:02}_bset/ds{profile}_{file_mode}_{number:02}_b{}.j2k",
+                    bset_row.b_magb
                 );
-                if variant.b_magb != expected_variant.b_magb || input.path != expected_input {
+                if variant.b_magb != bset_row.b_magb || input.path != expected_input {
                     return Err(CatalogueError::message(format!(
                         "suite {} derived-set case {} input does not match the canonical mode, profile, case, or B_MAGB variant",
                         suite.id, derived_case.id
                     )));
                 }
-                if scalar_reference.is_some_and(|reference| {
-                    !variant.alternative_limits.is_empty()
+                if !inspection_format_matches(
+                    suite,
+                    &comparison.pack_id,
+                    &variant.input,
+                    InspectionFormat::Htj2k,
+                ) {
+                    return Err(CatalogueError::message(format!(
+                        "suite {} derived-set case {} input is not classified as HTJ2K",
+                        suite.id, derived_case.id
+                    )));
+                }
+                // The canonical path names one set, case, mode and B_MAGB, so cases may share
+                // it only across classes and components; it must never serve a native record.
+                if inputs.paths.contains(variant.input.as_str()) {
+                    return Err(CatalogueError::message(format!(
+                        "suite {} repeats decoded-pixel input {}",
+                        suite.id, variant.input
+                    )));
+                }
+                let limits_for = |base_peak_error: u64,
+                                  base_mean_squared_error: f64,
+                                  depth: u8,
+                                  component: u16| {
+                    bset_row
+                        .components
+                        .get(usize::from(component))
+                        .and_then(|addition| {
+                            derived_limits(
+                                base_peak_error,
+                                base_mean_squared_error,
+                                depth,
+                                bset_row.reference_depth,
+                                *addition,
+                            )
+                        })
+                };
+                if let Some(reference) = scalar_reference {
+                    let expected = limits_for(
+                        reference.peak_error_limit,
+                        reference.mean_squared_error_limit,
+                        reference.bits_per_sample,
+                        reference.component,
+                    );
+                    if !variant.alternative_limits.is_empty()
                         || variant.component_limits.len() != 1
                         || variant.component_limits[0].component != reference.component
-                        || variant.component_limits[0].peak_error_limit < reference.peak_error_limit
-                        || variant.component_limits[0].mean_squared_error_limit
-                            < reference.mean_squared_error_limit
-                        || variant.component_limits[0].peak_error_limit
-                            != expected_variant.peak_error_limit
-                        || variant.component_limits[0]
-                            .mean_squared_error_limit
-                            .to_bits()
-                            != expected_variant.mean_squared_error_limit.to_bits()
                         || !valid_derived_limits(
                             variant.component_limits[0].mean_squared_error_limit,
                         )
-                }) {
-                    return Err(CatalogueError::message(format!(
-                        "suite {} derived-set case {} has limits inconsistent with its component reference",
-                        suite.id, derived_case.id
-                    )));
+                        || expected.is_none_or(|(peak_error, mean_squared_error)| {
+                            variant.component_limits[0].peak_error_limit != peak_error
+                                || variant.component_limits[0]
+                                    .mean_squared_error_limit
+                                    .to_bits()
+                                    != mean_squared_error.to_bits()
+                        })
+                    {
+                        return Err(CatalogueError::message(format!(
+                            "suite {} derived-set case {} has limits inconsistent with its component reference",
+                            suite.id, derived_case.id
+                        )));
+                    }
                 }
                 if let Some(reference) = choice_reference {
                     let expected_alternatives = reference
@@ -1517,13 +1607,20 @@ fn validate_decoded_pixel_comparison_plan(
                             else {
                                 return true;
                             };
-                            limits.peak_error_limit < alternative.peak_error_limit
-                                || limits.mean_squared_error_limit
-                                    < alternative.mean_squared_error_limit
-                                || limits.peak_error_limit != expected_variant.peak_error_limit
-                                || limits.mean_squared_error_limit.to_bits()
-                                    != expected_variant.mean_squared_error_limit.to_bits()
-                                || !valid_derived_limits(limits.mean_squared_error_limit)
+                            !valid_derived_limits(limits.mean_squared_error_limit)
+                                || limits_for(
+                                    alternative.peak_error_limit,
+                                    alternative.mean_squared_error_limit,
+                                    alternative.bits_per_sample,
+                                    alternative.component,
+                                )
+                                .is_none_or(
+                                    |(peak_error, mean_squared_error)| {
+                                        limits.peak_error_limit != peak_error
+                                            || limits.mean_squared_error_limit.to_bits()
+                                                != mean_squared_error.to_bits()
+                                    },
+                                )
                         })
                     {
                         return Err(CatalogueError::message(format!(
@@ -1534,6 +1631,18 @@ fn validate_decoded_pixel_comparison_plan(
                 }
             }
         }
+    }
+    // A Profile-1 claim also requires the Profile-0 test at the same class (ISO/IEC
+    // 15444-4:2024 C.2.2.1 and C.2.4.1), and each DS0 set is a subset of its DS1 set (6.1).
+    if let Some((_, class)) = derived_points.iter().find(|(set, class)| {
+        *set == DecodedPixelDerivedSetId::Ds1
+            && !derived_points.contains(&(DecodedPixelDerivedSetId::Ds0, *class))
+    }) {
+        return Err(CatalogueError::message(format!(
+            "suite {} DS1 {} contract lacks the DS0 contract at the same class",
+            suite.id,
+            class.conformance_point(1)
+        )));
     }
     Ok(())
 }
@@ -1669,6 +1778,73 @@ fn validate_decoder(
     Ok(())
 }
 
+/// Binds a reference image to one record. Only ISO/IEC 15444-4:2024 Table C.8 shares a
+/// reference set between codestreams, the J2K and HTJ2K Class 1HF pair, so a second binding
+/// must be Class 1HF on both sides and use the other decoder.
+fn bind_reference<'a>(
+    suite: &SuiteManifest,
+    bindings: &mut BTreeMap<&'a str, Vec<(DecodedPixelDecoder, DecodedPixelComplianceClass)>>,
+    reference: &'a str,
+    decoder: DecodedPixelDecoder,
+    compliance_class: DecodedPixelComplianceClass,
+) -> Result<(), CatalogueError> {
+    let existing = bindings.entry(reference).or_default();
+    let shareable = existing.iter().all(|(bound_decoder, bound_class)| {
+        *bound_decoder != decoder
+            && *bound_class == DecodedPixelComplianceClass::Class1Hf
+            && compliance_class == DecodedPixelComplianceClass::Class1Hf
+    });
+    if !shareable {
+        return Err(CatalogueError::message(format!(
+            "suite {} repeats decoded-pixel reference {reference} outside one Class 1HF J2K and HTJ2K pair",
+            suite.id
+        )));
+    }
+    existing.push((decoder, compliance_class));
+    Ok(())
+}
+
+/// Cclass 1HFh requires `M_MAGB >= 20` (ISO/IEC 15444-4:2024 Table A.3).
+const CLASS_1HF_MINIMUM_M_MAGB: u8 = 20;
+
+/// Reports whether `b_magb` is a value ISO/IEC 15444-15:2019 A.3.7 can signal through the
+/// `P` field of `Ccap15`: 8, then `P + 8` for `P < 20`, `4(P - 19) + 27` up to `P = 30`,
+/// and 74.
+fn is_signalled_b_magb(b_magb: u8) -> bool {
+    match b_magb {
+        8..=27 | 74 => true,
+        31..=71 => (b_magb - 27).is_multiple_of(4),
+        _ => false,
+    }
+}
+
+/// An HTJ2K record states the B_MAGB its CAP marker segment signals and the minimum M_MAGB its
+/// Part 4 class requires, so a consumer can confirm the decoder's claim covers the codestream
+/// (ISO/IEC 15444-4:2024 6.2). J2K records carry neither.
+fn validate_htj2k_magnitude_bounds(
+    suite: &SuiteManifest,
+    case: &crate::model::DecodedPixelComparisonCase,
+) -> Result<(), CatalogueError> {
+    let valid = match case.decoder {
+        DecodedPixelDecoder::J2k => case.b_magb.is_none() && case.minimum_m_magb.is_none(),
+        DecodedPixelDecoder::Htj2k => match (case.b_magb, case.minimum_m_magb) {
+            (Some(b_magb), Some(minimum_m_magb)) => {
+                is_signalled_b_magb(b_magb)
+                    && minimum_m_magb == CLASS_1HF_MINIMUM_M_MAGB
+                    && b_magb <= minimum_m_magb
+            }
+            _ => false,
+        },
+    };
+    if !valid {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {} has B_MAGB or minimum M_MAGB bounds inconsistent with its decoder and class",
+            suite.id, case.id
+        )));
+    }
+    Ok(())
+}
+
 fn valid_derived_limits(mean_squared_error_limit: f64) -> bool {
     mean_squared_error_limit.is_finite() && mean_squared_error_limit >= 0.0
 }
@@ -1776,16 +1952,7 @@ fn validate_inspection_plan(
             .classifications
             .iter()
             .enumerate()
-            .filter(|(_, classification)| {
-                classification
-                    .path
-                    .as_deref()
-                    .is_some_and(|path| path == asset.path)
-                    || classification
-                        .path_prefix
-                        .as_deref()
-                        .is_some_and(|prefix| asset.path.starts_with(prefix))
-            })
+            .filter(|(_, classification)| classification_matches(classification, &asset.path))
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
         if matching.len() != 1 {
@@ -2752,7 +2919,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 24);
+        assert_eq!(suite.revision, 25);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -3799,10 +3966,10 @@ mod tests {
             .expect("native comparison plan remains present");
         assert_eq!(decoded.cases.len(), 20 + 35 + 17 + 6);
         assert_eq!(decoded.choice_groups.len(), 3);
-        assert_eq!(decoded.derived_sets.len(), 1);
+        assert_eq!(decoded.derived_sets.len(), 4);
         assert_eq!(decoded.derived_sets[0].cases.len(), 18);
         validate_decoded_pixel_comparison_plan(&suite, decoded, &catalogue.packs)
-            .expect("native and DS0 contracts remain valid");
+            .expect("native and derived-set contracts remain valid");
     }
 
     #[test]
@@ -4911,7 +5078,7 @@ mod tests {
                 comparison.cases[index].reference =
                     "files/reference_class1HF_profile1/hifi_02-0.pgx".to_owned();
             },
-            "repeats decoded-pixel reference files/reference_class1HF_profile1/hifi_02-0.pgx for one decoder",
+            "repeats decoded-pixel reference files/reference_class1HF_profile1/hifi_02-0.pgx outside one Class 1HF J2K and HTJ2K pair",
         );
         reject(
             &|comparison| {
@@ -4919,7 +5086,19 @@ mod tests {
                 comparison.cases[index].reference =
                     "files/reference_class1_profile1/c1p1_02-0.pgx".to_owned();
             },
-            "for one decoder",
+            "outside one Class 1HF J2K and HTJ2K pair",
+        );
+        // Different decoders may share a reference only within the Class 1HF pair.
+        reject(
+            &|comparison| {
+                let index = case(
+                    comparison,
+                    "annex-c/class1hf-profile1/hifi-ht1-02/component-0",
+                );
+                comparison.cases[index].reference =
+                    "files/reference_class1_profile1/c1p1_02-0.pgx".to_owned();
+            },
+            "repeats decoded-pixel reference files/reference_class1_profile1/c1p1_02-0.pgx outside one Class 1HF J2K and HTJ2K pair",
         );
 
         let mut unclassified = suite.clone();
@@ -5564,11 +5743,14 @@ mod tests {
             .decoded_pixel_comparison
             .as_ref()
             .expect("comparison plan exists");
-        assert_eq!(plan.derived_sets.len(), 1);
+        assert_eq!(plan.derived_sets.len(), 4);
         let derived_set = &plan.derived_sets[0];
         assert_eq!(derived_set.id, DecodedPixelDerivedSetId::Ds0);
         assert_eq!(derived_set.profile, 0);
-        assert_eq!(derived_set.compliance_class, 0);
+        assert_eq!(
+            derived_set.compliance_class,
+            DecodedPixelComplianceClass::Class0
+        );
         assert_eq!(derived_set.cases.len(), 18);
         assert_eq!(
             derived_set
@@ -5861,6 +6043,556 @@ mod tests {
         let error = validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
             .expect_err("decreasing an alternative peak limit must fail");
         assert!(error.to_string().contains("choice reference"));
+    }
+
+    fn derived_set_limits(
+        plan: &crate::model::DecodedPixelComparisonPlan,
+        set: DecodedPixelDerivedSetId,
+        class: DecodedPixelComplianceClass,
+        case_id: &str,
+    ) -> Vec<(u8, Vec<(u64, f64)>)> {
+        plan.derived_sets
+            .iter()
+            .find(|derived_set| derived_set.id == set && derived_set.compliance_class == class)
+            .expect("derived set is recorded")
+            .cases
+            .iter()
+            .find(|case| case.id == case_id)
+            .unwrap_or_else(|| panic!("{case_id} is recorded"))
+            .variants
+            .iter()
+            .map(|variant| {
+                let limits =
+                    variant
+                        .component_limits
+                        .iter()
+                        .map(|limits| (limits.peak_error_limit, limits.mean_squared_error_limit))
+                        .chain(variant.alternative_limits.iter().map(|limits| {
+                            (limits.peak_error_limit, limits.mean_squared_error_limit)
+                        }))
+                        .collect();
+                (variant.b_magb, limits)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn records_ds1_and_class1_derived_points_on_locked_inputs() {
+        let (suite, plan, catalogue) = decoded_fixture();
+        assert_eq!(suite.revision, 25);
+        let class0 = DecodedPixelComplianceClass::Class0;
+        let class1 = DecodedPixelComplianceClass::Class1;
+        let ds0 = DecodedPixelDerivedSetId::Ds0;
+        let ds1 = DecodedPixelDerivedSetId::Ds1;
+        assert_eq!(
+            plan.derived_sets
+                .iter()
+                .map(|derived_set| {
+                    (
+                        derived_set.id,
+                        derived_set.compliance_class,
+                        derived_set.profile,
+                        derived_set.cases.len(),
+                        derived_set
+                            .cases
+                            .iter()
+                            .map(|case| case.variants.len())
+                            .sum::<usize>(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            vec![
+                (ds0, class0, 0, 18, 30),
+                (ds0, class1, 0, 40, 74),
+                (ds1, class0, 1, 7, 10),
+                (ds1, class1, 1, 17, 25),
+            ]
+        );
+
+        // Spot checks of base limits plus the scaled Table C.1bis and C.4bis additions.
+        let ds0_class1 = "annex-c/class1-profile0/ds0-";
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds0,
+                class1,
+                &format!("{ds0_class1}htonly/p0-06/component-0")
+            ),
+            vec![
+                (11, vec![(3135, 86287.0)]),
+                (15, vec![(635, 11287.0)]),
+                (18, vec![(635, 11287.0)]),
+            ]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds0,
+                class1,
+                &format!("{ds0_class1}htmix/p0-06/component-3")
+            ),
+            vec![(11, vec![(200, 2000.0)]), (18, vec![(0, 0.0)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds0,
+                class1,
+                &format!("{ds0_class1}htonly/p0-04/component-2")
+            ),
+            vec![(11, vec![(8, 1.17)]), (12, vec![(6, 1.07)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds0,
+                class1,
+                &format!("{ds0_class1}htonly/p0-07/component-1")
+            ),
+            vec![
+                (11, vec![(40, 25.0)]),
+                (15, vec![(2, 0.05)]),
+                (16, vec![(0, 0.0)])
+            ]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds0,
+                class1,
+                &format!("{ds0_class1}htonly/p0-15/component-0")
+            ),
+            vec![(11, vec![(17, 0.15)]), (14, vec![(0, 0.0)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds1,
+                class0,
+                "annex-c/class0-profile1/ds1-htonly/p1-02"
+            ),
+            vec![(11, vec![(37, 74.1)]), (12, vec![(35, 74.0)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds1,
+                class0,
+                "annex-c/class0-profile1/ds1-htonly/p1-04"
+            ),
+            vec![(9, vec![(2, 0.55), (128, 2042.0)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds1,
+                class1,
+                "annex-c/class1-profile1/ds1-htonly/p1-03/component-1"
+            ),
+            vec![(11, vec![(3, 0.31)]), (12, vec![(2, 0.28)])]
+        );
+        assert_eq!(
+            derived_set_limits(
+                &plan,
+                ds1,
+                class1,
+                "annex-c/class1-profile1/ds1-htonly/p1-04/component-0"
+            ),
+            vec![(9, vec![(624, 3080.0)])]
+        );
+
+        // Every derived case reuses one J2K record and names locked HTJ2K inputs.
+        let pack = &catalogue.packs["jpeg-2000/conformance"];
+        let inventory = pack
+            .manifest
+            .assets
+            .iter()
+            .map(|asset| asset.path.as_str())
+            .collect::<BTreeSet<_>>();
+        for derived_set in &plan.derived_sets {
+            let prefix = format!("files/htj2k_bsets_profile{}/", derived_set.profile);
+            for case in &derived_set.cases {
+                let reference_decoder = plan
+                    .cases
+                    .iter()
+                    .find(|native| native.id == case.reference_case_id)
+                    .map(|native| (native.decoder, native.compliance_class, native.profile))
+                    .or_else(|| {
+                        plan.choice_groups
+                            .iter()
+                            .find(|group| group.id == case.reference_case_id)
+                            .map(|group| (group.decoder, group.compliance_class, group.profile))
+                    });
+                assert_eq!(
+                    reference_decoder,
+                    Some((
+                        DecodedPixelDecoder::J2k,
+                        derived_set.compliance_class,
+                        derived_set.profile
+                    )),
+                    "{} reference",
+                    case.id
+                );
+                for variant in &case.variants {
+                    assert!(
+                        inventory.contains(variant.input.as_str()),
+                        "{}",
+                        variant.input
+                    );
+                    assert!(variant.input.starts_with(&prefix), "{}", variant.input);
+                    assert!(inspection_format_matches(
+                        &suite,
+                        &plan.pack_id,
+                        &variant.input,
+                        InspectionFormat::Htj2k
+                    ));
+                }
+            }
+        }
+
+        // Class 1HFh needs M_MAGB >= 20 and the HTJ2K codestream's CAP signals B_MAGB 14.
+        let bounds = plan
+            .cases
+            .iter()
+            .map(|case| {
+                (
+                    case.id.as_str(),
+                    case.decoder,
+                    case.b_magb,
+                    case.minimum_m_magb,
+                )
+            })
+            .filter(|(_, decoder, b_magb, minimum)| {
+                *decoder == DecodedPixelDecoder::Htj2k || b_magb.is_some() || minimum.is_some()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            bounds,
+            (0..3)
+                .map(|component| {
+                    (
+                        [
+                            "annex-c/class1hf-profile1/hifi-ht1-02/component-0",
+                            "annex-c/class1hf-profile1/hifi-ht1-02/component-1",
+                            "annex-c/class1hf-profile1/hifi-ht1-02/component-2",
+                        ][component],
+                        DecodedPixelDecoder::Htj2k,
+                        Some(14),
+                        Some(20),
+                    )
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_generalised_derived_set_contracts() {
+        let (suite, base, catalogue) = decoded_fixture();
+        let set_index = |comparison: &crate::model::DecodedPixelComparisonPlan,
+                         set: DecodedPixelDerivedSetId,
+                         class: DecodedPixelComplianceClass| {
+            comparison
+                .derived_sets
+                .iter()
+                .position(|derived_set| {
+                    derived_set.id == set && derived_set.compliance_class == class
+                })
+                .expect("derived set is recorded")
+        };
+        let reject_with = |suite: &SuiteManifest,
+                           update: &dyn Fn(&mut crate::model::DecodedPixelComparisonPlan),
+                           expected: &str| {
+            let mut comparison = base.clone();
+            update(&mut comparison);
+            let error =
+                validate_decoded_pixel_comparison_plan(suite, &comparison, &catalogue.packs)
+                    .expect_err("invalid derived-set contract must fail");
+            assert!(
+                error.to_string().contains(expected),
+                "{error} does not contain {expected}"
+            );
+        };
+        let reject = |update: &dyn Fn(&mut crate::model::DecodedPixelComparisonPlan),
+                      expected: &str| reject_with(&suite, update, expected);
+        let ds0 = DecodedPixelDerivedSetId::Ds0;
+        let ds1 = DecodedPixelDerivedSetId::Ds1;
+        let class0 = DecodedPixelComplianceClass::Class0;
+        let class1 = DecodedPixelComplianceClass::Class1;
+        let unsupported = "unsupported derived-set identity";
+
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class0);
+                comparison.derived_sets[index].profile = 0;
+            },
+            unsupported,
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class1);
+                comparison.derived_sets[index].compliance_class =
+                    DecodedPixelComplianceClass::Class1Hf;
+            },
+            unsupported,
+        );
+        reject(
+            &|comparison| {
+                let duplicate = comparison.derived_sets[set_index(comparison, ds1, class0)].clone();
+                comparison.derived_sets.push(duplicate);
+            },
+            "repeats decoded-pixel derived set DS1",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds0, class1);
+                comparison.derived_sets.remove(index);
+            },
+            "DS1 class1-profile1 contract lacks the DS0 contract at the same class",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds0, class1);
+                comparison.derived_sets[index]
+                    .cases
+                    .retain(|case| !case.id.ends_with("/p0-13/component-3"));
+            },
+            "exact canonical HTONLY and HTMIX case points",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class1);
+                let case = comparison.derived_sets[index]
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id.ends_with("/p1-05/component-1"))
+                    .expect("P1.05 component 1 exists");
+                case.reference_case_id = "annex-c/class1-profile1/p1-05/component-2".to_owned();
+            },
+            "inconsistent identity",
+        );
+        // Removing the J2K record the derived case reuses breaks the exact reference cover.
+        reject(
+            &|comparison| {
+                comparison
+                    .cases
+                    .retain(|case| case.id != "annex-c/class1-profile1/p1-07/component-1");
+            },
+            "references do not cover exactly the J2K records",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class1);
+                comparison.derived_sets[index].cases[0].variants[0].input =
+                    "files/htj2k_bsets_profile0/p0_01_bset/ds0_ht_01_b11.j2k".to_owned();
+            },
+            "canonical mode",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds0, class1);
+                let case = comparison.derived_sets[index]
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id.ends_with("htonly/p0-06/component-0"))
+                    .expect("P0.06 component 0 exists");
+                case.variants[0].component_limits[0].peak_error_limit -= 1;
+            },
+            "component reference",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class1);
+                let case = comparison.derived_sets[index]
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id.ends_with("p1-02/component-2"))
+                    .expect("P1.02 component 2 exists");
+                case.variants[0].component_limits[0].mean_squared_error_limit = 1.1510000001;
+            },
+            "component reference",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class1);
+                let case = comparison.derived_sets[index]
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id.ends_with("p1-02/component-2"))
+                    .expect("P1.02 component 2 exists");
+                case.variants[0].component_limits[0].component = 0;
+            },
+            "component reference",
+        );
+        reject(
+            &|comparison| {
+                let index = set_index(comparison, ds1, class0);
+                let case = comparison.derived_sets[index]
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id.ends_with("p1-04"))
+                    .expect("P1.04 exists");
+                case.variants[0].alternative_limits[1].peak_error_limit = 129;
+            },
+            "choice reference",
+        );
+        // A BSET input must never also serve a native record.
+        reject(
+            &|comparison| {
+                let case = comparison
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id == "annex-c/class1hf-profile1/hifi-ht1-02/component-0")
+                    .expect("HTJ2K Class 1HF record exists");
+                case.input = "files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b11.j2k".to_owned();
+            },
+            "repeats decoded-pixel input files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b11.j2k",
+        );
+
+        let mut reclassified = suite.clone();
+        reclassified
+            .inspection
+            .as_mut()
+            .expect("suite has an inspection plan")
+            .classifications
+            .iter_mut()
+            .find(|classification| {
+                classification.path_prefix.as_deref() == Some("files/htj2k_bsets_profile1/")
+            })
+            .expect("Profile-1 BSETs are classified")
+            .format = InspectionFormat::J2k;
+        reject_with(&reclassified, &|_| {}, "is not classified as HTJ2K");
+    }
+
+    #[test]
+    fn requires_htj2k_magnitude_bounds_only_on_htj2k_records() {
+        let (suite, base, catalogue) = decoded_fixture();
+        let reject = |id: &str, update: &dyn Fn(&mut crate::model::DecodedPixelComparisonCase)| {
+            let mut comparison = base.clone();
+            update(
+                comparison
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.id == id)
+                    .unwrap_or_else(|| panic!("{id} is recorded")),
+            );
+            let error =
+                validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+                    .expect_err("inconsistent magnitude bounds must fail");
+            assert!(
+                error
+                    .to_string()
+                    .contains("B_MAGB or minimum M_MAGB bounds inconsistent"),
+                "{error}"
+            );
+        };
+        let htj2k = "annex-c/class1hf-profile1/hifi-ht1-02/component-1";
+        let j2k = "annex-c/class1hf-profile1/hifi-p1-02/component-1";
+        reject(htj2k, &|case| case.b_magb = None);
+        reject(htj2k, &|case| case.minimum_m_magb = None);
+        reject(htj2k, &|case| case.minimum_m_magb = Some(19));
+        reject(htj2k, &|case| case.minimum_m_magb = Some(21));
+        reject(htj2k, &|case| case.b_magb = Some(7));
+        reject(htj2k, &|case| case.b_magb = Some(21));
+        reject(j2k, &|case| case.b_magb = Some(14));
+        reject(j2k, &|case| case.minimum_m_magb = Some(20));
+        reject("annex-c/class0-profile0/p0-01", &|case| {
+            case.b_magb = Some(8)
+        });
+
+        let mut comparison = base.clone();
+        for b_magb in [8, 20] {
+            comparison
+                .cases
+                .iter_mut()
+                .filter(|case| case.decoder == DecodedPixelDecoder::Htj2k)
+                .for_each(|case| case.b_magb = Some(b_magb));
+            validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+                .expect("any signalled B_MAGB within the class minimum is valid");
+        }
+    }
+
+    #[test]
+    fn signalled_b_magb_values_follow_part15_cap() {
+        // ISO/IEC 15444-15:2019 A.3.7 maps each 5-bit P field to one B_MAGB value.
+        let signalled = (0_u8..32)
+            .map(|p| match p {
+                0 => 8,
+                1..=19 => p + 8,
+                20..=30 => 4 * (p - 19) + 27,
+                _ => 74,
+            })
+            .collect::<BTreeSet<_>>();
+        for b_magb in 0..=u8::MAX {
+            assert_eq!(
+                is_signalled_b_magb(b_magb),
+                signalled.contains(&b_magb),
+                "{b_magb}"
+            );
+        }
+    }
+
+    #[test]
+    fn bset_tables_are_ordered_and_component_consistent() {
+        for rows in [DS0_BSET_ROWS, DS1_BSET_ROWS] {
+            for pair in rows.windows(2) {
+                assert!(
+                    (pair[0].number, pair[0].coding_mode, pair[0].b_magb)
+                        < (pair[1].number, pair[1].coding_mode, pair[1].b_magb),
+                    "BSET rows are strictly ordered"
+                );
+                if (pair[0].number, pair[0].coding_mode) == (pair[1].number, pair[1].coding_mode) {
+                    assert_eq!(pair[0].components.len(), pair[1].components.len());
+                    assert_eq!(pair[0].reference_depth, pair[1].reference_depth);
+                }
+            }
+            for bset_row in rows {
+                assert!(matches!(bset_row.reference_depth, 4 | 8 | 12));
+                assert!(!bset_row.components.is_empty());
+                for addition in bset_row.components {
+                    assert!(ExactDecimal::parse(addition.mean_squared_error).is_some());
+                }
+            }
+        }
+        assert!(DS1_BSET_ROWS.iter().all(|bset_row| {
+            bset_row.coding_mode == DecodedPixelDerivedSetCodingMode::HtOnly
+                && bset_row.reference_depth == 8
+        }));
+    }
+
+    #[test]
+    fn derived_limits_scale_additions_exactly() {
+        // D < Dref: peak rounds up and MSE divides by 4^(Dref - D) exactly.
+        assert_eq!(
+            derived_limits(109, 743.0, 8, 12, add(2500, "75000")),
+            Some((266, 1035.96875))
+        );
+        assert_eq!(
+            derived_limits(10, 0.34, 8, 12, add(40, "25.0")),
+            Some((13, 0.43765625))
+        );
+        assert_eq!(
+            derived_limits(10, 0.34, 8, 12, add(2, "0.075")),
+            Some((11, 0.34029296875))
+        );
+        // D == Dref adds unchanged; decimal addition avoids binary rounding.
+        assert_eq!(
+            derived_limits(5, 0.776, 8, 8, add(2, "0.1")),
+            Some((7, 0.876))
+        );
+        assert_eq!(
+            derived_limits(6, 1.051, 8, 8, add(2, "0.1")),
+            Some((8, 1.151))
+        );
+        // D > Dref multiplies.
+        assert_eq!(
+            derived_limits(0, 0.0, 12, 8, add(1, "0.001")),
+            Some((16, 0.256))
+        );
+        assert_eq!(derived_limits(u64::MAX, 0.0, 8, 8, add(1, "0")), None);
+        assert_eq!(derived_limits(0, f64::NAN, 8, 8, NONE), None);
+        assert_eq!(ExactDecimal::parse("1.2.3"), None);
+        assert_eq!(ExactDecimal::parse(".5"), None);
+        assert_eq!(ExactDecimal::parse("-1"), None);
     }
 
     #[test]
