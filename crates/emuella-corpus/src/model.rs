@@ -437,7 +437,7 @@ pub enum DecodedPixelNormalisationStep {
 pub struct DecodedPixelDerivedSet {
     pub id: DecodedPixelDerivedSetId,
     pub profile: u8,
-    pub compliance_class: u8,
+    pub compliance_class: DecodedPixelComplianceClass,
     pub selection: DecodedPixelDerivedSetSelection,
     pub cases: Vec<DecodedPixelDerivedSetCase>,
 }
@@ -446,6 +446,19 @@ pub struct DecodedPixelDerivedSet {
 pub enum DecodedPixelDerivedSetId {
     #[serde(rename = "DS0")]
     Ds0,
+    #[serde(rename = "DS1")]
+    Ds1,
+}
+
+impl DecodedPixelDerivedSetId {
+    /// Part 1 profile of the J2K test codestreams this ISO/IEC 15444-4:2024 Table 1 derived
+    /// set was transcoded from: DS0 from Profile 0 and DS1 from Profile 1.
+    pub fn profile(self) -> u8 {
+        match self {
+            Self::Ds0 => 0,
+            Self::Ds1 => 1,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
@@ -563,6 +576,14 @@ pub struct DecodedPixelComparisonCase {
     pub signed: bool,
     pub peak_error_limit: u64,
     pub mean_squared_error_limit: f64,
+    /// HTJ2K input only: the `B_MAGB` value its CAP marker segment signals (ISO/IEC
+    /// 15444-15:2019, A.3.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_magb: Option<u8>,
+    /// HTJ2K input only: the least `M_MAGB` a decoder must claim for this record's derived
+    /// compliance class (ISO/IEC 15444-4:2024, Table A.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum_m_magb: Option<u8>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

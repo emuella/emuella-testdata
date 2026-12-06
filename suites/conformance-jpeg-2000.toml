@@ -1,6 +1,6 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 24
+revision = 25
 name = "JPEG 2000 and HTJ2K decoder conformance"
 description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
 layer = 2
@@ -1800,6 +1800,8 @@ bits_per_sample = 12
 signed = false
 peak_error_limit = 47
 mean_squared_error_limit = 82.0
+b_magb = 14
+minimum_m_magb = 20
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class1hf-profile1/hifi-ht1-02/component-1"
@@ -1816,6 +1818,8 @@ bits_per_sample = 12
 signed = false
 peak_error_limit = 36
 mean_squared_error_limit = 65.0
+b_magb = 14
+minimum_m_magb = 20
 
 [[decoded_pixel_comparison.cases]]
 id = "annex-c/class1hf-profile1/hifi-ht1-02/component-2"
@@ -1832,11 +1836,13 @@ bits_per_sample = 12
 signed = false
 peak_error_limit = 42
 mean_squared_error_limit = 86.0
+b_magb = 14
+minimum_m_magb = 20
 
 [[decoded_pixel_comparison.derived_sets]]
 id = "DS0"
 profile = 0
-compliance_class = 0
+compliance_class = "0"
 selection = "greatest-b-magb-not-exceeding-m-magb"
 
 [[decoded_pixel_comparison.derived_sets.cases]]
@@ -2221,5 +2227,1329 @@ b_magb = 11
 
 [[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
 component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets]]
+id = "DS0"
+profile = 0
+compliance_class = "1"
+selection = "greatest-b-magb-not-exceeding-m-magb"
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-01/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-01/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_01_bset/ds0_ht_01_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-02/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-02/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_02_bset/ds0_ht_02_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 1
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_02_bset/ds0_ht_02_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-03/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-03/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_03_bset/ds0_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 17
+mean_squared_error_limit = 0.15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_03_bset/ds0_ht_03_b14.j2k"
+b_magb = 14
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-04/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-04/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 7
+mean_squared_error_limit = 0.876
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 5
+mean_squared_error_limit = 0.776
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-04/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-04/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 6
+mean_squared_error_limit = 0.726
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 4
+mean_squared_error_limit = 0.626
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-04/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-04/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 8
+mean_squared_error_limit = 1.17
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_04_bset/ds0_ht_04_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 6
+mean_squared_error_limit = 1.07
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-05/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-05/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.319
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.319
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-05/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-05/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 3
+mean_squared_error_limit = 0.324
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 2
+mean_squared_error_limit = 0.323
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-05/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-05/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 3
+mean_squared_error_limit = 0.318
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 2
+mean_squared_error_limit = 0.317
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-05/component-3"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-05/component-3"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 2
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_05_bset/ds0_ht_05_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-06/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 3135
+mean_squared_error_limit = 86287.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 635
+mean_squared_error_limit = 11287.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 635
+mean_squared_error_limit = 11287.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-06/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-06/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-06/component-3"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-3"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 200
+mean_squared_error_limit = 2000.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 12
+mean_squared_error_limit = 10.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_ht_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htmix/p0-06/component-0"
+coding_mode = "HTMIX"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 635
+mean_squared_error_limit = 11287.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 635
+mean_squared_error_limit = 11287.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htmix/p0-06/component-1"
+coding_mode = "HTMIX"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 403
+mean_squared_error_limit = 6124.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htmix/p0-06/component-2"
+coding_mode = "HTMIX"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 378
+mean_squared_error_limit = 3968.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htmix/p0-06/component-3"
+coding_mode = "HTMIX"
+reference_case_id = "annex-c/class1-profile0/p0-06/component-3"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 200
+mean_squared_error_limit = 2000.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_06_bset/ds0_hm_06_b18.j2k"
+b_magb = 18
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-07/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-07/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 40
+mean_squared_error_limit = 25.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.075
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-07/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-07/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 40
+mean_squared_error_limit = 25.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 2
+mean_squared_error_limit = 0.05
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-07/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-07/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 50
+mean_squared_error_limit = 25.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 2
+mean_squared_error_limit = 0.075
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_07_bset/ds0_ht_07_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-08/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-08/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 40
+mean_squared_error_limit = 45.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-08/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-08/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 40
+mean_squared_error_limit = 30.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 1
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-08/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-08/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 40
+mean_squared_error_limit = 45.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b15.j2k"
+b_magb = 15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_08_bset/ds0_ht_08_b16.j2k"
+b_magb = 16
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-09/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-09/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_09_bset/ds0_ht_09_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-10/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-10/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_10_bset/ds0_ht_10_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-10/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-10/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_10_bset/ds0_ht_10_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-10/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-10/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_10_bset/ds0_ht_10_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-11/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-11/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_11_bset/ds0_ht_11_b10.j2k"
+b_magb = 10
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-12/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-12/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_12_bset/ds0_ht_12_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-13/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-13/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_13_bset/ds0_ht_13_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-13/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-13/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_13_bset/ds0_ht_13_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-13/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-13/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_13_bset/ds0_ht_13_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-13/component-3"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-13/component-3"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_13_bset/ds0_ht_13_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-14/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-14/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_14_bset/ds0_ht_14_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-14/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-14/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_14_bset/ds0_ht_14_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-14/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-14/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_14_bset/ds0_ht_14_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-15/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-15/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_15_bset/ds0_ht_15_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 17
+mean_squared_error_limit = 0.15
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_15_bset/ds0_ht_15_b14.j2k"
+b_magb = 14
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htmix/p0-15/component-0"
+coding_mode = "HTMIX"
+reference_case_id = "annex-c/class1-profile0/p0-15/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_15_bset/ds0_hm_15_b8.j2k"
+b_magb = 8
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile0/ds0-htonly/p0-16/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile0/p0-16/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile0/p0_16_bset/ds0_ht_16_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets]]
+id = "DS1"
+profile = 1
+compliance_class = "0"
+selection = "greatest-b-magb-not-exceeding-m-magb"
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-01"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-01"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 1
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-02"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-02"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 37
+mean_squared_error_limit = 74.1
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 35
+mean_squared_error_limit = 74.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-03"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-03"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 28
+mean_squared_error_limit = 18.8
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 28
+mean_squared_error_limit = 18.8
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-04"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-04"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_04_bset/ds1_ht_04_b9.j2k"
+b_magb = 9
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.alternative_limits]]
+alternative_id = "full-resolution-window"
+peak_error_limit = 2
+mean_squared_error_limit = 0.55
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.alternative_limits]]
+alternative_id = "three-level-reduced"
+peak_error_limit = 128
+mean_squared_error_limit = 2042.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-05"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-05"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_05_bset/ds1_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 128
+mean_squared_error_limit = 16384.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-06"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-06"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_06_bset/ds1_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 128
+mean_squared_error_limit = 16384.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class0-profile1/ds1-htonly/p1-07"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class0-profile1/p1-07"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_07_bset/ds1_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets]]
+id = "DS1"
+profile = 1
+compliance_class = "1"
+selection = "greatest-b-magb-not-exceeding-m-magb"
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-01/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-01/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 1
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_01_bset/ds1_ht_01_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-02/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-02/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 7
+mean_squared_error_limit = 0.865
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 5
+mean_squared_error_limit = 0.765
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-02/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-02/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 6
+mean_squared_error_limit = 0.716
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 4
+mean_squared_error_limit = 0.616
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-02/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-02/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 8
+mean_squared_error_limit = 1.151
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_02_bset/ds1_ht_02_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 6
+mean_squared_error_limit = 1.051
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-03/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-03/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.311
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.311
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-03/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-03/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 3
+mean_squared_error_limit = 0.31
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 2
+mean_squared_error_limit = 0.28
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-03/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-03/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 3
+mean_squared_error_limit = 0.317
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 1
+mean_squared_error_limit = 0.267
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-03/component-3"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-03/component-3"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 2
+mean_squared_error_limit = 0.001
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_03_bset/ds1_ht_03_b12.j2k"
+b_magb = 12
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 3
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-04/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-04/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_04_bset/ds1_ht_04_b9.j2k"
+b_magb = 9
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 624
+mean_squared_error_limit = 3080.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-05/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-05/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_05_bset/ds1_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 40
+mean_squared_error_limit = 8.458
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-05/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-05/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_05_bset/ds1_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 40
+mean_squared_error_limit = 9.716
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-05/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-05/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_05_bset/ds1_ht_05_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 40
+mean_squared_error_limit = 10.154
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-06/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-06/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_06_bset/ds1_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-06/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-06/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_06_bset/ds1_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-06/component-2"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-06/component-2"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_06_bset/ds1_ht_06_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 2
+peak_error_limit = 2
+mean_squared_error_limit = 0.6
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-07/component-0"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-07/component-0"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_07_bset/ds1_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 0
+peak_error_limit = 0
+mean_squared_error_limit = 0.0
+
+[[decoded_pixel_comparison.derived_sets.cases]]
+id = "annex-c/class1-profile1/ds1-htonly/p1-07/component-1"
+coding_mode = "HTONLY"
+reference_case_id = "annex-c/class1-profile1/p1-07/component-1"
+
+[[decoded_pixel_comparison.derived_sets.cases.variants]]
+input = "files/htj2k_bsets_profile1/p1_07_bset/ds1_ht_07_b11.j2k"
+b_magb = 11
+
+[[decoded_pixel_comparison.derived_sets.cases.variants.component_limits]]
+component = 1
 peak_error_limit = 0
 mean_squared_error_limit = 0.0
