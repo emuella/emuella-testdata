@@ -82,19 +82,29 @@ full-image case for JPH files 1 to 9: it reuses the JP2 file's TIFF reference,
 and the validator requires its shape and limit to equal that JP2 case. G.1
 does not require a JPH reader to interpret colour, so a decoder qualifies these
 cases only through a rendered sRGB route. A JPH case with a `component` selects
-one codestream component of JPH file 10 and compares it, with no colour
-conversion (`rendered_colour_space = "none"`), to an 8-bit binary PGM
-(`pgm-grey-u8`) with an exact limit of 0.
+one component of JPH file 10 and compares it, with no colour conversion
+(`rendered_colour_space = "none"`), to an 8-bit binary PGM (`pgm-grey-u8`)
+with an exact limit of 0. The `component` index names the reconstructed image
+component in codestream order after any inverse RCT or ICT the codestream
+signals, as for Class 1 decoded-pixel cases; it is never the pre-transform
+component that Class 0 output normalisation recovers. The references agree
+with this reading: the two components whose channel definitions carry the same
+association have identical aggregate statistics, although only one of them
+lies inside the component transform.
 
 The locked pack deviates from G.5.2 in two factual respects that the contract
 follows rather than the clause text: the file 10 references are PGM files
 rather than the TIFF names G.5.2 gives, and the file 10 codestream signals the
-reversible component transform on its first three components. Two limits
-remain unconfirmed by a qualifying decoder: some low-`B_MAGB` variants of
-files 6 and 7 may be lossy transcodes, yet the contract keeps the Table G.1
-limit that G.5.2's identity with the JP2 files implies; and the exact limit for
-file 10 rests on its lossless provenance. A decoder qualification should
-confirm both before relying on them.
+reversible component transform on its first three components. The JPH limits
+remain unconfirmed by a qualifying decoder. Every variant below the greatest
+`B_MAGB` of its file may be a lossy transcode, since Part 4 states no
+`B_MAGB`-dependent allowance for the JPH set, yet the contract keeps the
+Table G.1 limit that G.5.2's identity with the JP2 files implies, and the
+exact limit for file 10, including its lower variant, rests on its lossless
+provenance. Because a decoder exercises only the variant selected by its
+declared `M_MAGB`, a qualification confirms only the variants it selects; a
+lower variant's limit stays provisional until a qualification at a lower
+claim confirms it.
 
 Resolve every path from the selected locked inventory before opening it, keep
 protected and derived pixels in the authorised store and process memory, and

@@ -41,7 +41,8 @@ Rendered-pixel comparisons are a sibling contract to native component
 comparisons. The Annex G contract binds each locked JP2 input, and each JPH
 input variant with its `B_MAGB` value, to a TIFF or PGM reference by inventory
 path. A full-image case describes one full-frame 8-bit sRGB result; a JPH
-component case selects one codestream component without colour conversion.
+component case selects one reconstructed image component, after any inverse
+component transform, without colour conversion.
 Each case sets one inclusive aggregate peak-error limit. The contract does not
 prescribe a reduction, region or interpolation, or record decoded pixels,
 decoded digests, per-pixel results or mean-squared error. A dedicated

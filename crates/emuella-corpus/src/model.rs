@@ -209,8 +209,9 @@ pub struct RenderedPixelComparisonCase {
 }
 
 /// One JPH test file compared with one reference. `component` is absent for a
-/// rendered sRGB image and names the decoded codestream component for a
-/// per-component reference.
+/// rendered sRGB image. Otherwise it names, in codestream order, the
+/// reconstructed image component after any inverse RCT or ICT the codestream
+/// signals, never the pre-transform component.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RenderedJphCase {
@@ -239,6 +240,7 @@ pub struct RenderedJphCase {
 impl RenderedJphCase {
     /// Selects the variant with the greatest `B_MAGB` that does not exceed the
     /// decoder's declared `M_MAGB`; `None` means the case is not applicable.
+    /// Assumes a validated plan, whose variants strictly increase in `B_MAGB`.
     pub fn select_variant(&self, m_magb: u8) -> Option<&RenderedJphVariant> {
         self.variants
             .iter()
@@ -378,7 +380,8 @@ mod tests {
 pub enum RenderedColourSpace {
     #[serde(rename = "sRGB")]
     Srgb,
-    /// No colour conversion: one decoded codestream component is compared.
+    /// No colour conversion: one reconstructed image component, after any
+    /// inverse component transform, is compared.
     #[serde(rename = "none")]
     NoConversion,
 }
