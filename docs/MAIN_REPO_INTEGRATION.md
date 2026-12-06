@@ -31,7 +31,20 @@ contract rather than infer it from file names or observed codec behaviour.
 When a suite supplies a `decoded_pixel_comparison` plan, consume only its
 explicit locked-pack cases. Each case binds one codestream to one PGX component
 reference, its logical dimensions and sample format, and inclusive peak-error
-and mean-squared-error limits. Validate both paths against the locked inventory
+and mean-squared-error limits.
+
+Every scalar case and choice group declares the Part 4 decoder compliance
+class (`compliance_class`: `"0"`, `"1"` or `"1HF"`) and Part 1 profile
+(`profile`: 0 or 1) of the test suite it belongs to. Its ID begins with the
+matching `annex-c/class<class>-profile<profile>/` segment, written in lowercase
+(`class1hf` for Class 1HF). Select records by those two fields, not by ID text
+or file names. A Profile-1 claim at Class 0 or Class 1 also requires every
+Profile-0 record at the same class (ISO/IEC 15444-4:2024 C.2.2.1 and C.2.4.1).
+Class 1HF is defined only at Profile 1. Class 0 records compare only
+component 0, the first codestream component (B.2.5). One codestream may appear
+in several classes, and in several Class 1 or Class 1HF records for different
+components, but belongs to one profile and to at most one record per class and
+component. Validate both paths against the locked inventory
 before opening either asset. Compare logical component samples after any
 required output normalisation; file-byte equality is not the comparison
 contract. Keep protected input, reference, and decoded samples in the
@@ -65,10 +78,10 @@ reference, component, resolution reduction, comparison-window origin in that
 selected output resolution, logical format, and limits. Window width and height
 come from the declared logical dimensions. The group's
 `minimum_passing_alternatives` value defines how many alternatives must pass;
-alternatives are choices, not implicitly cumulative requirements. The current
-choice-group contract accepts only the zero- and one-level reductions required
-by P0.03 and P0.15; broader reduction contracts require a separate schema
-change.
+alternatives are choices, not implicitly cumulative requirements. Choice groups
+belong only to Class 0, the only class for which Part 4 offers alternative
+references (B.2.2 and B.2.5). Alternatives, like scalar cases, admit
+reductions of zero to five levels.
 
 When the plan supplies a `derived_set`, match its declared set, profile,
 compliance class, and coding mode to the decoder capability being qualified.
@@ -101,8 +114,16 @@ The DS0 contract is based on ISO/IEC 15444-4:2024 | ITU-T T.803 (V3), B.2 and
 B.2.2 to B.2.5 (PDF pages 24 to 26), C.2.1 and Tables C.1 and C.1bis (PDF pages
 31 and 32), at retrieval revision
 `725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7` and reviewed bundle revision
-`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. DS1, Class 1, Class 1HF,
-Profile 1, and Annex G remain outside this contract.
+`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. DS1, Class 1, Class 1HF, and
+Annex G remain outside this contract.
+
+The Class 0 Profile-1 records (P1.01 to P1.07) transcribe C.2.2, C.2.2.1 to
+C.2.2.3 and Table C.4 (PDF pages 35 and 36) at the same retrieval revision,
+with B.2.2 and B.2.5 governing P1.04's two alternative references. Table C.4
+has no signedness column; each record's `signed = false` is the component-zero
+signedness that the codestream SIZ segment and PGX header both declare. Only
+P1.04's full-resolution reference is an upper-left output window; every other
+Profile-1 reference covers component zero's whole extent at its reduction.
 
 Do not embed external files with `include_bytes!`, copy them into crate test
 directories, or make a test-data repository a Cargo dependency. The harness
