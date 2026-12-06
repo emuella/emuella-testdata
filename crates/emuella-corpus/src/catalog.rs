@@ -1,8 +1,9 @@
 use crate::model::{
     AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelComplianceClass,
-    DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId, DecodedPixelDerivedSetSelection,
-    DecodedPixelNormalisationStep, InspectionExpectation, PackKind, PackManifest,
-    RenderedColourSpace, RenderedReferenceLayout, ReviewState, SuiteManifest,
+    DecodedPixelDecoder, DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId,
+    DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep, InspectionExpectation,
+    InspectionFormat, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
+    ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -886,6 +887,8 @@ fn validate_decoded_pixel_comparison_plan(
         .collect::<BTreeMap<_, _>>();
     let mut case_ids = BTreeSet::new();
     let mut inputs = DecodedInputRegistry::default();
+    // Table C.8 binds one Class 1HF reference set to a J2K and an HTJ2K codestream, so a
+    // reference is unique per decoder rather than across the plan.
     let mut reference_paths = BTreeSet::new();
     for case in &comparison.cases {
         validate_id("decoded-pixel case", &case.id)?;
@@ -906,6 +909,14 @@ fn validate_decoded_pixel_comparison_plan(
         }
         validate_class0_component(suite, &case.id, case.compliance_class, case.component)?;
         validate_component_record_id(suite, &case.id, case.compliance_class, case.component)?;
+        validate_decoder(
+            suite,
+            &comparison.pack_id,
+            &case.id,
+            case.compliance_class,
+            case.decoder,
+            &case.input,
+        )?;
         inputs.register(
             suite,
             &case.input,
@@ -925,9 +936,9 @@ fn validate_decoded_pixel_comparison_plan(
                 suite.id, case.id
             ))
         })?;
-        if !reference_paths.insert(case.reference.as_str()) {
+        if !reference_paths.insert((case.decoder, case.reference.as_str())) {
             return Err(CatalogueError::message(format!(
-                "suite {} repeats decoded-pixel reference {}",
+                "suite {} repeats decoded-pixel reference {} for one decoder",
                 suite.id, case.reference
             )));
         }
@@ -976,6 +987,14 @@ fn validate_decoded_pixel_comparison_plan(
             )));
         }
         validate_relative_path("decoded-pixel input", &group.input)?;
+        validate_decoder(
+            suite,
+            &comparison.pack_id,
+            &group.id,
+            group.compliance_class,
+            group.decoder,
+            &group.input,
+        )?;
         inputs.register(
             suite,
             &group.input,
@@ -1038,9 +1057,9 @@ fn validate_decoded_pixel_comparison_plan(
                         suite.id, group.id, alternative.id
                     ))
                 })?;
-            if !reference_paths.insert(alternative.reference.as_str()) {
+            if !reference_paths.insert((group.decoder, alternative.reference.as_str())) {
                 return Err(CatalogueError::message(format!(
-                    "suite {} repeats decoded-pixel reference {}",
+                    "suite {} repeats decoded-pixel reference {} for one decoder",
                     suite.id, alternative.reference
                 )));
             }
@@ -1398,6 +1417,58 @@ fn validate_component_record_id(
     if !names_component {
         return Err(CatalogueError::message(format!(
             "suite {} decoded-pixel record {id} does not end with its component {suffix}",
+            suite.id
+        )));
+    }
+    Ok(())
+}
+
+/// ISO/IEC 15444-4:2024 C.2.5 is the only test suite that lists HTJ2K test codestreams with
+/// their own reference limits (Table C.8, qualifying Cclass 1HFh of Table A.3). Other HTJ2K
+/// points derive from J2K records through derived sets. The suite's inspection plan owns each
+/// codestream's format, so a record's decoder must match the format it classifies the input as.
+fn validate_decoder(
+    suite: &SuiteManifest,
+    pack_id: &str,
+    id: &str,
+    compliance_class: DecodedPixelComplianceClass,
+    decoder: DecodedPixelDecoder,
+    input: &str,
+) -> Result<(), CatalogueError> {
+    if decoder == DecodedPixelDecoder::Htj2k
+        && compliance_class != DecodedPixelComplianceClass::Class1Hf
+    {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {id} assigns an HTJ2K decoder outside Class 1HF",
+            suite.id
+        )));
+    }
+    let Some(inspection) = suite
+        .inspection
+        .as_ref()
+        .filter(|inspection| inspection.pack_id == pack_id)
+    else {
+        return Ok(());
+    };
+    let formats = inspection
+        .classifications
+        .iter()
+        .filter(|classification| {
+            classification.path.as_deref() == Some(input)
+                || classification
+                    .path_prefix
+                    .as_deref()
+                    .is_some_and(|prefix| input.starts_with(prefix))
+        })
+        .map(|classification| classification.format)
+        .collect::<Vec<_>>();
+    let expected = match decoder {
+        DecodedPixelDecoder::J2k => InspectionFormat::J2k,
+        DecodedPixelDecoder::Htj2k => InspectionFormat::Htj2k,
+    };
+    if formats != [expected] {
+        return Err(CatalogueError::message(format!(
+            "suite {} decoded-pixel record {id} decoder does not match the inspection format of {input}",
             suite.id
         )));
     }
@@ -2442,7 +2513,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 22);
+        assert_eq!(suite.revision, 23);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -3381,7 +3452,7 @@ mod tests {
             .decoded_pixel_comparison
             .as_ref()
             .expect("native comparison plan remains present");
-        assert_eq!(decoded.cases.len(), 20 + 35 + 17);
+        assert_eq!(decoded.cases.len(), 20 + 35 + 17 + 6);
         assert_eq!(decoded.choice_groups.len(), 3);
         assert_eq!(decoded.derived_sets.len(), 1);
         assert_eq!(decoded.derived_sets[0].cases.len(), 18);
@@ -3550,6 +3621,8 @@ mod tests {
                 (DecodedPixelComplianceClass::Class1, 0)
             } else if id.starts_with("annex-c/class1-profile1/p1-") {
                 (DecodedPixelComplianceClass::Class1, 1)
+            } else if id.starts_with("annex-c/class1hf-profile1/hifi-") {
+                (DecodedPixelComplianceClass::Class1Hf, 1)
             } else {
                 panic!("unexpected decoded-pixel record {id}");
             };
@@ -3822,6 +3895,202 @@ mod tests {
         }
     }
 
+    /// ISO/IEC 15444-4:2024 C.2.5 to C.2.5.3 and Table C.8 (PDF pages 38 and 39), as
+    /// (codestream, decoder, component, peak, MSE). Every reference is 12-bit, 128 x 128 and
+    /// unreduced. Table C.8 has no signedness column; both codestreams' SIZ segments and the
+    /// PGX headers declare unsigned components. Both codestreams share the `hifi_02` references.
+    const CLASS1HF_EXPECTED: [(&str, DecodedPixelDecoder, u16, u64, f64); 6] = [
+        ("p1", DecodedPixelDecoder::J2k, 0, 43, 80.0),
+        ("p1", DecodedPixelDecoder::J2k, 1, 33, 62.0),
+        ("p1", DecodedPixelDecoder::J2k, 2, 38, 72.0),
+        ("ht1", DecodedPixelDecoder::Htj2k, 0, 47, 82.0),
+        ("ht1", DecodedPixelDecoder::Htj2k, 1, 36, 65.0),
+        ("ht1", DecodedPixelDecoder::Htj2k, 2, 42, 86.0),
+    ];
+
+    #[test]
+    fn records_class1hf_table_c8_contract() {
+        let (suite, comparison, catalogue) = decoded_fixture();
+        validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("the recorded plan validates");
+        let recorded = comparison
+            .cases
+            .iter()
+            .filter(|case| case.compliance_class == DecodedPixelComplianceClass::Class1Hf)
+            .collect::<Vec<_>>();
+        assert_eq!(recorded.len(), CLASS1HF_EXPECTED.len());
+        for (codestream, decoder, component, peak, mse) in CLASS1HF_EXPECTED {
+            let id =
+                format!("annex-c/class1hf-profile1/hifi-{codestream}-02/component-{component}");
+            let case = recorded
+                .iter()
+                .find(|case| case.id == id)
+                .unwrap_or_else(|| panic!("{id} is recorded"));
+            assert_eq!((case.profile, case.decoder), (1, decoder), "{id}");
+            assert_eq!(
+                case.input,
+                format!("files/codestreams_hifi/hifi_{codestream}_02.j2k")
+            );
+            assert_eq!(
+                case.reference,
+                format!("files/reference_class1HF_profile1/hifi_02-{component}.pgx")
+            );
+            assert_eq!(case.component, component, "{id}");
+            assert!(!case.output_window, "{id}");
+            assert_eq!((case.output_origin_x, case.output_origin_y), (0, 0), "{id}");
+            assert_eq!(case.resolution_reduction, 0, "{id}");
+            assert_eq!((case.width, case.height), (128, 128), "{id}");
+            assert_eq!((case.bits_per_sample, case.signed), (12, false), "{id}");
+            assert_eq!(case.peak_error_limit, peak, "{id}");
+            assert_eq!(
+                case.mean_squared_error_limit.to_bits(),
+                mse.to_bits(),
+                "{id}"
+            );
+        }
+        assert!(
+            comparison
+                .cases
+                .iter()
+                .filter(|case| case.compliance_class != DecodedPixelComplianceClass::Class1Hf)
+                .all(|case| case.decoder == DecodedPixelDecoder::J2k)
+        );
+        assert!(
+            comparison
+                .choice_groups
+                .iter()
+                .all(|group| group.decoder == DecodedPixelDecoder::J2k)
+        );
+    }
+
+    #[test]
+    fn binds_every_class1hf_reference_once_per_decoder() {
+        let (_, comparison, catalogue) = decoded_fixture();
+        let inventory = catalogue.packs[&comparison.pack_id]
+            .manifest
+            .assets
+            .iter()
+            .map(|asset| asset.path.as_str())
+            .filter(|path| path.starts_with("files/reference_class1HF_profile1/"))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(inventory.len(), 3, "Class 1HF reference count");
+        for decoder in [DecodedPixelDecoder::J2k, DecodedPixelDecoder::Htj2k] {
+            let mut bound = BTreeMap::<&str, usize>::new();
+            for case in &comparison.cases {
+                if case.compliance_class == DecodedPixelComplianceClass::Class1Hf
+                    && case.decoder == decoder
+                {
+                    *bound.entry(case.reference.as_str()).or_default() += 1;
+                }
+            }
+            assert_eq!(
+                bound.keys().copied().collect::<BTreeSet<_>>(),
+                inventory,
+                "every Class 1HF reference is bound for {decoder:?}"
+            );
+            assert!(bound.values().all(|&count| count == 1));
+        }
+    }
+
+    #[test]
+    fn rejects_misassigned_decoders_and_references_repeated_for_one_decoder() {
+        let (suite, base, catalogue) = decoded_fixture();
+        let reject = |update: &dyn Fn(&mut crate::model::DecodedPixelComparisonPlan),
+                      expected: &str| {
+            let mut comparison = base.clone();
+            update(&mut comparison);
+            let error =
+                validate_decoded_pixel_comparison_plan(&suite, &comparison, &catalogue.packs)
+                    .expect_err("misassigned decoder or repeated reference must fail");
+            assert!(
+                error.to_string().contains(expected),
+                "{error} does not contain {expected}"
+            );
+        };
+        let case = |comparison: &mut crate::model::DecodedPixelComparisonPlan, id: &str| -> usize {
+            comparison
+                .cases
+                .iter()
+                .position(|case| case.id == id)
+                .unwrap_or_else(|| panic!("{id} is recorded"))
+        };
+        let outside = "assigns an HTJ2K decoder outside Class 1HF";
+        let format = "decoder does not match the inspection format";
+
+        reject(
+            &|comparison| {
+                let index = case(comparison, "annex-c/class1-profile1/p1-02/component-0");
+                comparison.cases[index].decoder = DecodedPixelDecoder::Htj2k;
+            },
+            outside,
+        );
+        reject(
+            &|comparison| {
+                let index = case(comparison, "annex-c/class0-profile0/p0-01");
+                comparison.cases[index].decoder = DecodedPixelDecoder::Htj2k;
+            },
+            outside,
+        );
+        reject(
+            &|comparison| {
+                comparison.choice_groups[0].decoder = DecodedPixelDecoder::Htj2k;
+            },
+            outside,
+        );
+        reject(
+            &|comparison| {
+                let index = case(
+                    comparison,
+                    "annex-c/class1hf-profile1/hifi-ht1-02/component-0",
+                );
+                comparison.cases[index].decoder = DecodedPixelDecoder::J2k;
+            },
+            format,
+        );
+        reject(
+            &|comparison| {
+                let index = case(
+                    comparison,
+                    "annex-c/class1hf-profile1/hifi-p1-02/component-1",
+                );
+                comparison.cases[index].decoder = DecodedPixelDecoder::Htj2k;
+            },
+            format,
+        );
+        reject(
+            &|comparison| {
+                let index = case(
+                    comparison,
+                    "annex-c/class1hf-profile1/hifi-ht1-02/component-1",
+                );
+                comparison.cases[index].reference =
+                    "files/reference_class1HF_profile1/hifi_02-0.pgx".to_owned();
+            },
+            "repeats decoded-pixel reference files/reference_class1HF_profile1/hifi_02-0.pgx for one decoder",
+        );
+        reject(
+            &|comparison| {
+                let index = case(comparison, "annex-c/class1-profile1/p1-02/component-1");
+                comparison.cases[index].reference =
+                    "files/reference_class1_profile1/c1p1_02-0.pgx".to_owned();
+            },
+            "for one decoder",
+        );
+
+        let mut unclassified = suite.clone();
+        unclassified
+            .inspection
+            .as_mut()
+            .expect("suite has an inspection plan")
+            .classifications
+            .retain(|classification| {
+                classification.path.as_deref() != Some("files/codestreams_hifi/hifi_ht1_02.j2k")
+            });
+        let error = validate_decoded_pixel_comparison_plan(&unclassified, &base, &catalogue.packs)
+            .expect_err("an unclassified input has no owned format");
+        assert!(error.to_string().contains(format), "{error}");
+    }
+
     #[test]
     fn admits_class1_records_that_reuse_class0_inputs() {
         let (suite, mut comparison, catalogue) = decoded_fixture();
@@ -4031,6 +4300,17 @@ mod tests {
             let invalid = suite.replacen(first, replacement, 1);
             toml::from_str::<SuiteManifest>(&invalid)
                 .expect_err("invalid decoded identity must not deserialise");
+        }
+        let decoder = "profile = 0\ndecoder = \"J2K\"\n";
+        assert!(suite.contains(decoder));
+        for replacement in [
+            "profile = 0\n",
+            "profile = 0\ndecoder = \"j2k\"\n",
+            "profile = 0\ndecoder = \"HT\"\n",
+        ] {
+            let invalid = suite.replacen(decoder, replacement, 1);
+            toml::from_str::<SuiteManifest>(&invalid)
+                .expect_err("invalid decoder must not deserialise");
         }
     }
 

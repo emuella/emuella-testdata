@@ -175,7 +175,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "id", "compliance_class", "profile", "input", "reference", "component",
+              "id", "compliance_class", "profile", "decoder", "input", "reference", "component",
               "resolution_reduction", "width", "height", "bits_per_sample", "signed",
               "peak_error_limit", "mean_squared_error_limit"
             ],
@@ -187,12 +187,17 @@
               {
                 "if": { "properties": { "compliance_class": { "const": "1HF" } } },
                 "then": { "properties": { "profile": { "const": 1 } } }
+              },
+              {
+                "if": { "properties": { "decoder": { "const": "HTJ2K" } } },
+                "then": { "properties": { "compliance_class": { "const": "1HF" } } }
               }
             ],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*[a-z0-9]$" },
               "compliance_class": { "enum": ["0", "1", "1HF"] },
               "profile": { "enum": [0, 1] },
+              "decoder": { "enum": ["J2K", "HTJ2K"] },
               "input": { "type": "string", "minLength": 1 },
               "reference": { "type": "string", "minLength": 1 },
               "component": { "type": "integer", "minimum": 0, "maximum": 65535 },
@@ -215,13 +220,14 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "id", "compliance_class", "profile", "input",
+              "id", "compliance_class", "profile", "decoder", "input",
               "minimum_passing_alternatives", "alternatives"
             ],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*[a-z0-9]$" },
               "compliance_class": { "const": "0" },
               "profile": { "enum": [0, 1] },
+              "decoder": { "const": "J2K" },
               "input": { "type": "string", "minLength": 1 },
               "minimum_passing_alternatives": { "type": "integer", "minimum": 1, "maximum": 65535 },
               "alternatives": {

@@ -454,12 +454,23 @@ impl DecodedPixelComplianceClass {
     }
 }
 
+/// ISO/IEC 15444-4:2024 decoder family a native comparison qualifies: J2K decoders under the
+/// Table A.1 compliance classes, or HTJ2K decoders under their Tables A.2 and A.3 derived classes.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum DecodedPixelDecoder {
+    #[serde(rename = "J2K")]
+    J2k,
+    #[serde(rename = "HTJ2K")]
+    Htj2k,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DecodedPixelComparisonCase {
     pub id: String,
     pub compliance_class: DecodedPixelComplianceClass,
     pub profile: u8,
+    pub decoder: DecodedPixelDecoder,
     pub input: String,
     pub reference: String,
     pub component: u16,
@@ -484,6 +495,7 @@ pub struct DecodedPixelComparisonChoiceGroup {
     pub id: String,
     pub compliance_class: DecodedPixelComplianceClass,
     pub profile: u8,
+    pub decoder: DecodedPixelDecoder,
     pub input: String,
     pub minimum_passing_alternatives: u16,
     pub alternatives: Vec<DecodedPixelComparisonAlternative>,

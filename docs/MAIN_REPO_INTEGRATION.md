@@ -35,10 +35,12 @@ and mean-squared-error limits.
 
 Every scalar case and choice group declares the Part 4 decoder compliance
 class (`compliance_class`: `"0"`, `"1"` or `"1HF"`) and Part 1 profile
-(`profile`: 0 or 1) of the test suite it belongs to. Its ID begins with the
-matching `annex-c/class<class>-profile<profile>/` segment, written in lowercase
-(`class1hf` for Class 1HF). Select records by those two fields, not by ID text
-or file names. A Profile-1 claim at Class 0 or Class 1 also requires every
+(`profile`: 0 or 1) of the test suite it belongs to, and the decoder family it
+qualifies (`decoder`: `"J2K"` or `"HTJ2K"`, the J2K and HTJ2K decoders of
+Tables A.1 to A.3). Its ID begins with the matching
+`annex-c/class<class>-profile<profile>/` segment, written in lowercase
+(`class1hf` for Class 1HF). Select records by those three fields, not by ID
+text or file names. A Profile-1 claim at Class 0 or Class 1 also requires every
 Profile-0 record at the same class (ISO/IEC 15444-4:2024 C.2.2.1 and C.2.4.1).
 Class 1HF is defined only at Profile 1. Class 0 records compare only
 component 0, the first codestream component (B.2.5). Class 1 and Class 1HF
@@ -47,7 +49,8 @@ records bind one listed reference component each, and their IDs end with
 codestream to pass (B.2.4 and B.2.5). One codestream may appear
 in several classes, and in several Class 1 or Class 1HF records for different
 components, but belongs to one profile and to at most one record per class and
-component. Validate both paths against the locked inventory
+component. A reference is bound at most once for each decoder family. Validate
+both paths against the locked inventory
 before opening either asset. Compare logical component samples after any
 required output normalisation; file-byte equality is not the comparison
 contract. Keep protected input, reference, and decoded samples in the
@@ -117,8 +120,10 @@ The DS0 contract is based on ISO/IEC 15444-4:2024 | ITU-T T.803 (V3), B.2 and
 B.2.2 to B.2.5 (PDF pages 24 to 26), C.2.1 and Tables C.1 and C.1bis (PDF pages
 31 and 32), at retrieval revision
 `725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7` and reviewed bundle revision
-`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. DS1, Class 1HF, and Annex G
-remain outside this contract.
+`7b3d8d60cd4d4f6c056cd108d928b7f99f492aa9`. The DS0 derived set records only
+the Class 0 Profile-0 points. The Class 1 HTJ2K derived points, which add the
+Table C.1bis (Profile 0) and Table C.4bis (Profile 1) allowances to the Table
+C.6 and C.7 limits, remain outside this contract, as do DS1 and Annex G.
 
 The Class 0 Profile-1 records (P1.01 to P1.07) transcribe C.2.2, C.2.2.1 to
 C.2.2.3 and Table C.4 (PDF pages 35 and 36) at the same retrieval revision,
@@ -143,6 +148,26 @@ component signedness both the SIZ segment and the PGX header declare. Table
 C.6 prints a height of 149 for `c1p0_14-0.pgx`; the record uses 49, which the
 codestream SIZ segment, the PGX header and Table C.1's 13 x 13 two-level
 reduction of the same component all give.
+
+The Class 1HF records transcribe A.2 and Table A.3 (PDF pages 21 and 22) and
+C.2.5 to C.2.5.3 and Table C.8 (PDF pages 38 and 39) at the same retrieval
+revision. Table C.8 lists two codestreams for one set of three references:
+`hifi_p1_02.j2k` qualifies J2K decoders (`decoder = "J2K"`, Cclass 1HF), and
+`hifi_ht1_02.j2k` qualifies HTJ2K decoders (`decoder = "HTJ2K"`, Cclass 1HFh),
+each with its own limits. A J2K claim at Class 1HF therefore requires the
+three J2K records to pass, and an HTJ2K claim the three HTJ2K records. These
+are the only HTJ2K records outside a derived set: Table C.8 states their limits
+directly, so no `B_MAGB` variant selection applies, while Cclass 1HFh itself
+requires the decoder to claim `M_MAGB` of at least 20 (Table A.3). A record's
+decoder must match the format the suite's inspection plan assigns to its
+input. Every Class 1HF reference is 12-bit, unsigned, 128 x 128, unreduced and
+unwindowed; Table C.8 has no signedness column, and both codestreams' SIZ
+segments and the PGX headers declare unsigned components. The HTJ2K
+codestream's `Rsiz` does not signal Profile 1; its record carries Profile 1
+because it belongs to the Class 1HF Profile-1 test suite. Unlike every other
+Annex C reference in the pack, the three Class 1HF PGX headers declare
+little-endian (`LM`) sample order, so read each header's byte order rather than
+assuming big-endian samples.
 
 Do not embed external files with `include_bytes!`, copy them into crate test
 directories, or make a test-data repository a Cargo dependency. The harness
