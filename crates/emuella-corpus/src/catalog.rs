@@ -2,9 +2,9 @@ use crate::model::{
     AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelComplianceClass,
     DecodedPixelDecoder, DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId,
     DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep,
-    ExtendedCodestreamCodingExtension, InspectionClassification, InspectionExpectation,
-    InspectionFormat, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
-    ReviewState, SuiteManifest,
+    ExtendedCodestreamCodingExtension, ExtendedCodestreamReferenceOrder, InspectionClassification,
+    InspectionExpectation, InspectionFormat, PackKind, PackManifest, RenderedColourSpace,
+    RenderedReferenceLayout, ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1137,18 +1137,61 @@ fn validate_extended_codestream_comparison_plan(
                 "case {id} changes the component count without a component transformation"
             ));
         }
-        // Table H.1 names each reference after its codestream and output component.
-        for (component, reference) in case.references.iter().enumerate() {
+        let order = extended_reference_order(stem);
+        if case.reference_order != order {
+            return reject(format!("case {id} requires reference order {order:?}"));
+        }
+        let Some(numbers) = extended_reference_numbers(order, case.references.len()) else {
+            return reject(format!(
+                "case {id} reference count does not fit reference order {order:?}"
+            ));
+        };
+        for (component, (reference, number)) in case.references.iter().zip(numbers).enumerate() {
             if file_stem_with_extension(reference, "pgx")
-                != Some(format!("{stem}-{component}").as_str())
+                != Some(format!("{stem}-{number}").as_str())
             {
                 return reject(format!(
-                    "case {id} reference {reference} is not {stem}-{component}.pgx"
+                    "case {id} component {component} reference {reference} is not {stem}-{number}.pgx"
                 ));
             }
         }
     }
     Ok(())
+}
+
+/// The reference order of the Annex H codestream named `stem`. It is fixed here, so that a plan
+/// cannot return to another order by changing its label.
+fn extended_reference_order(stem: &str) -> ExtendedCodestreamReferenceOrder {
+    match stem {
+        "mct1" => ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponent,
+        "mct2" => ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponentTriple,
+        _ => ExtendedCodestreamReferenceOrder::FileNumber,
+    }
+}
+
+/// The number in the reference file name of each output component, or `None` when `count` files do
+/// not divide into the order's groups.
+fn extended_reference_numbers(
+    order: ExtendedCodestreamReferenceOrder,
+    count: usize,
+) -> Option<Vec<usize>> {
+    let group_length = match order {
+        ExtendedCodestreamReferenceOrder::FileNumber => return Some((0..count).collect()),
+        ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponent => 1,
+        ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponentTriple => 3,
+    };
+    if !count.is_multiple_of(group_length) {
+        return None;
+    }
+    let mut groups = (0..count / group_length).collect::<Vec<_>>();
+    // Ignoring punctuation, `mct1-10.pgx` sorts before `mct1-1.pgx`, because digits precede `pgx`.
+    groups.sort_by_key(|group| format!("{group}pgx"));
+    Some(
+        groups
+            .into_iter()
+            .flat_map(|group| (0..group_length).map(move |member| group * group_length + member))
+            .collect(),
+    )
 }
 
 /// ISO/IEC 15444-1 limits a component to 38 bits.
@@ -3121,7 +3164,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 26);
+        assert_eq!(suite.revision, 27);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -6281,7 +6324,7 @@ mod tests {
     #[test]
     fn records_ds1_and_class1_derived_points_on_locked_inputs() {
         let (suite, plan, catalogue) = decoded_fixture();
-        assert_eq!(suite.revision, 26);
+        assert_eq!(suite.revision, 27);
         let class0 = DecodedPixelComplianceClass::Class0;
         let class1 = DecodedPixelComplianceClass::Class1;
         let ds0 = DecodedPixelDerivedSetId::Ds0;
@@ -6857,6 +6900,7 @@ mod tests {
         let plan = serde_json::to_value(&comparison).expect("extended plan serialises");
         assert_eq!(plan["normative_status"], "informative");
         assert_eq!(plan["stated_error_bounds"], "none");
+        assert_eq!(plan["stated_reference_order"], "none");
         assert_eq!(plan["acceptance"], "measured-only");
 
         // Input, tool, SIZ component count and output component count of every codestream.
@@ -6910,6 +6954,132 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// The inferred order of the 60 `mct1` files, and of the 60 groups of three `mct2` files.
+    const INFERRED_ORDER: [usize; 60] = [
+        0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 1, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 2,
+        30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 3, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 4, 50,
+        51, 52, 53, 54, 55, 56, 57, 58, 59, 5, 6, 7, 8, 9,
+    ];
+
+    fn numbered_references(stem: &str, numbers: impl IntoIterator<Item = usize>) -> Vec<String> {
+        numbers
+            .into_iter()
+            .map(|number| format!("files/reference_extended/{stem}-{number}.pgx"))
+            .collect()
+    }
+
+    #[test]
+    fn records_inferred_reference_orders_for_mct1_and_mct2_only() {
+        let (_, comparison, _) = extended_fixture();
+        let triples = INFERRED_ORDER.map(|group| [3 * group, 3 * group + 1, 3 * group + 2]);
+        assert_eq!(
+            triples[..3],
+            [[0, 1, 2], [30, 31, 32], [33, 34, 35]],
+            "the second group of mct2 is the eleventh in file-number order"
+        );
+        let expected = [
+            (
+                "inferred-from-decoded-samples-by-component",
+                numbered_references("mct1", INFERRED_ORDER),
+            ),
+            (
+                "inferred-from-decoded-samples-by-component-triple",
+                numbered_references("mct2", triples.into_iter().flatten()),
+            ),
+            ("file-number", numbered_references("mct3o", 0..3)),
+            ("file-number", numbered_references("nlt1", 0..3)),
+        ];
+        assert_eq!(comparison.cases.len(), expected.len());
+        for (case, (order, references)) in comparison.cases.iter().zip(expected) {
+            let label = serde_json::to_value(case.reference_order).expect("order serialises");
+            assert_eq!(label, order, "{}", case.id);
+            assert_eq!(case.references, references, "{}", case.id);
+        }
+    }
+
+    #[test]
+    fn rejects_every_other_reference_order() {
+        let (suite, comparison, catalogue) = extended_fixture();
+        let assert_rejected =
+            |label: &str,
+             diagnostic: &str,
+             plan: &crate::model::ExtendedCodestreamComparisonPlan| {
+                let error =
+                    validate_extended_codestream_comparison_plan(&suite, plan, &catalogue.packs)
+                        .expect_err(label)
+                        .to_string();
+                assert!(error.contains(diagnostic), "{label}: {error}");
+            };
+
+        // The order of suite revision 26, under every label.
+        for (index, stem, count) in [(0, "mct1", 60), (1, "mct2", 180)] {
+            for order in [
+                ExtendedCodestreamReferenceOrder::FileNumber,
+                ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponent,
+                ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponentTriple,
+            ] {
+                let mut changed = comparison.clone();
+                let case = &mut changed.cases[index];
+                let diagnostic = if case.reference_order == order {
+                    "is not"
+                } else {
+                    "requires reference order"
+                };
+                case.reference_order = order;
+                case.references = numbered_references(stem, 0..count);
+                assert_rejected(
+                    &format!("{stem} by file number, {order:?}"),
+                    diagnostic,
+                    &changed,
+                );
+            }
+        }
+
+        // The sort applied to all 180 mct2 files, not to its groups of three.
+        let mut flat = (0..180).collect::<Vec<usize>>();
+        flat.sort_by_key(|number| format!("{number}pgx"));
+        let mut changed = comparison.clone();
+        changed.cases[1].references = numbered_references("mct2", flat);
+        assert_rejected("mct2 sorted file by file", "is not", &changed);
+
+        // The validator compares every position, so any other permutation fails at one of them. Move
+        // each component in turn by exchanging neighbours, then rotate and reverse the whole list.
+        for index in 0..comparison.cases.len() {
+            let id = &comparison.cases[index].id;
+            let mut changed = comparison.clone();
+            for first in 0..comparison.cases[index].references.len() - 1 {
+                changed.cases[index].references.swap(first, first + 1);
+                assert_rejected(&format!("{id} component {first}"), "is not", &changed);
+                changed.cases[index].references.swap(first, first + 1);
+            }
+            changed.cases[index].references.rotate_left(1);
+            assert_rejected(&format!("{id} rotated"), "is not", &changed);
+            changed.cases[index].references.rotate_right(1);
+            changed.cases[index].references.reverse();
+            assert_rejected(&format!("{id} reversed"), "is not", &changed);
+        }
+
+        // Correct orders under another label, and an incomplete group.
+        for index in 0..comparison.cases.len() {
+            let mut changed = comparison.clone();
+            let case = &mut changed.cases[index];
+            case.reference_order = match case.reference_order {
+                ExtendedCodestreamReferenceOrder::FileNumber => {
+                    ExtendedCodestreamReferenceOrder::InferredFromDecodedSamplesByComponent
+                }
+                _ => ExtendedCodestreamReferenceOrder::FileNumber,
+            };
+            assert_rejected(
+                &comparison.cases[index].id,
+                "requires reference order",
+                &changed,
+            );
+        }
+        let mut changed = comparison.clone();
+        changed.cases[1].references.pop();
+        assert_rejected("mct2 incomplete group", "does not fit", &changed);
     }
 
     #[test]
@@ -7148,7 +7318,24 @@ mod tests {
 
         // Neither layer can express a limit, a compliance identity or a stronger acceptance.
         type Update = fn(&mut serde_json::Value);
-        let rejected_by_both: [(&str, Update); 14] = [
+        let rejected_by_both: [(&str, Update); 18] = [
+            ("stated reference order", |plan| {
+                plan["stated_reference_order"] = serde_json::json!("table-h1")
+            }),
+            ("absent order fact", |plan| {
+                plan.as_object_mut()
+                    .expect("plan")
+                    .remove("stated_reference_order");
+            }),
+            ("unknown reference order", |plan| {
+                plan["cases"][0]["reference_order"] = serde_json::json!("table-h1")
+            }),
+            ("absent reference order", |plan| {
+                plan["cases"][0]
+                    .as_object_mut()
+                    .expect("case")
+                    .remove("reference_order");
+            }),
             ("plan-wide limit", |plan| {
                 plan["peak_error_limit"] = serde_json::json!(1)
             }),

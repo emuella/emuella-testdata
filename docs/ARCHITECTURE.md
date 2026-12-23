@@ -53,7 +53,8 @@ nor supplies a decoder fallback.
 Annex H of ISO/IEC 15444-4:2024 is informative, so its extended codestreams have
 a third contract, `extended_codestream_comparison`, which admits no limit and no
 compliance class. Its results are measurements and support no conformance
-claim.
+claim. Annex H states no reference order either, and each case records whether
+this project inferred its order from decoded samples.
 
 The JSON Schema owns portable per-field shape: required fields, types, fixed
 rendering values, numeric bounds, authority text containing at least one ASCII
