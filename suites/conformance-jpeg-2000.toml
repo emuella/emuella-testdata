@@ -1,6 +1,6 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 26
+revision = 27
 name = "JPEG 2000 and HTJ2K decoder conformance"
 description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
 layer = 2
@@ -11,6 +11,7 @@ notes = [
   "The authoritative edition-4 archive and complete expanded tree are locked; absence is a qualification failure.",
   "Annex C, Annex G, and informative Annex H results must remain distinct.",
   "Annex H states no error bounds, so extended_codestream_comparison results are measurements and never a pass or a compliance claim.",
+  "Annex H states no reference order. This project inferred the mct1 and mct2 orders from its own decoded samples, so those cases cannot show that a decoder orders its output components correctly.",
 ]
 
 [[packs]]
@@ -460,6 +461,7 @@ clauses = ["Annex H", "H.1", "H.2", "Table H.1"]
 retrieval_commit = "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
 normative_status = "informative"
 stated_error_bounds = "none"
+stated_reference_order = "none"
 acceptance = "measured-only"
 
 [[extended_codestream_comparison.cases]]
@@ -467,17 +469,9 @@ id = "annex-h/extended/mct1"
 coding_extension = "multiple-component-transformation"
 input = "files/codestreams_extended/mct1.j2k"
 codestream_components = 60
+reference_order = "inferred-from-decoded-samples-by-component"
 references = [
   "files/reference_extended/mct1-0.pgx",
-  "files/reference_extended/mct1-1.pgx",
-  "files/reference_extended/mct1-2.pgx",
-  "files/reference_extended/mct1-3.pgx",
-  "files/reference_extended/mct1-4.pgx",
-  "files/reference_extended/mct1-5.pgx",
-  "files/reference_extended/mct1-6.pgx",
-  "files/reference_extended/mct1-7.pgx",
-  "files/reference_extended/mct1-8.pgx",
-  "files/reference_extended/mct1-9.pgx",
   "files/reference_extended/mct1-10.pgx",
   "files/reference_extended/mct1-11.pgx",
   "files/reference_extended/mct1-12.pgx",
@@ -488,6 +482,7 @@ references = [
   "files/reference_extended/mct1-17.pgx",
   "files/reference_extended/mct1-18.pgx",
   "files/reference_extended/mct1-19.pgx",
+  "files/reference_extended/mct1-1.pgx",
   "files/reference_extended/mct1-20.pgx",
   "files/reference_extended/mct1-21.pgx",
   "files/reference_extended/mct1-22.pgx",
@@ -498,6 +493,7 @@ references = [
   "files/reference_extended/mct1-27.pgx",
   "files/reference_extended/mct1-28.pgx",
   "files/reference_extended/mct1-29.pgx",
+  "files/reference_extended/mct1-2.pgx",
   "files/reference_extended/mct1-30.pgx",
   "files/reference_extended/mct1-31.pgx",
   "files/reference_extended/mct1-32.pgx",
@@ -508,6 +504,7 @@ references = [
   "files/reference_extended/mct1-37.pgx",
   "files/reference_extended/mct1-38.pgx",
   "files/reference_extended/mct1-39.pgx",
+  "files/reference_extended/mct1-3.pgx",
   "files/reference_extended/mct1-40.pgx",
   "files/reference_extended/mct1-41.pgx",
   "files/reference_extended/mct1-42.pgx",
@@ -518,6 +515,7 @@ references = [
   "files/reference_extended/mct1-47.pgx",
   "files/reference_extended/mct1-48.pgx",
   "files/reference_extended/mct1-49.pgx",
+  "files/reference_extended/mct1-4.pgx",
   "files/reference_extended/mct1-50.pgx",
   "files/reference_extended/mct1-51.pgx",
   "files/reference_extended/mct1-52.pgx",
@@ -528,6 +526,11 @@ references = [
   "files/reference_extended/mct1-57.pgx",
   "files/reference_extended/mct1-58.pgx",
   "files/reference_extended/mct1-59.pgx",
+  "files/reference_extended/mct1-5.pgx",
+  "files/reference_extended/mct1-6.pgx",
+  "files/reference_extended/mct1-7.pgx",
+  "files/reference_extended/mct1-8.pgx",
+  "files/reference_extended/mct1-9.pgx",
 ]
 width = 480
 height = 270
@@ -539,37 +542,11 @@ id = "annex-h/extended/mct2"
 coding_extension = "multiple-component-transformation"
 input = "files/codestreams_extended/mct2.j2k"
 codestream_components = 180
+reference_order = "inferred-from-decoded-samples-by-component-triple"
 references = [
   "files/reference_extended/mct2-0.pgx",
   "files/reference_extended/mct2-1.pgx",
   "files/reference_extended/mct2-2.pgx",
-  "files/reference_extended/mct2-3.pgx",
-  "files/reference_extended/mct2-4.pgx",
-  "files/reference_extended/mct2-5.pgx",
-  "files/reference_extended/mct2-6.pgx",
-  "files/reference_extended/mct2-7.pgx",
-  "files/reference_extended/mct2-8.pgx",
-  "files/reference_extended/mct2-9.pgx",
-  "files/reference_extended/mct2-10.pgx",
-  "files/reference_extended/mct2-11.pgx",
-  "files/reference_extended/mct2-12.pgx",
-  "files/reference_extended/mct2-13.pgx",
-  "files/reference_extended/mct2-14.pgx",
-  "files/reference_extended/mct2-15.pgx",
-  "files/reference_extended/mct2-16.pgx",
-  "files/reference_extended/mct2-17.pgx",
-  "files/reference_extended/mct2-18.pgx",
-  "files/reference_extended/mct2-19.pgx",
-  "files/reference_extended/mct2-20.pgx",
-  "files/reference_extended/mct2-21.pgx",
-  "files/reference_extended/mct2-22.pgx",
-  "files/reference_extended/mct2-23.pgx",
-  "files/reference_extended/mct2-24.pgx",
-  "files/reference_extended/mct2-25.pgx",
-  "files/reference_extended/mct2-26.pgx",
-  "files/reference_extended/mct2-27.pgx",
-  "files/reference_extended/mct2-28.pgx",
-  "files/reference_extended/mct2-29.pgx",
   "files/reference_extended/mct2-30.pgx",
   "files/reference_extended/mct2-31.pgx",
   "files/reference_extended/mct2-32.pgx",
@@ -600,6 +577,9 @@ references = [
   "files/reference_extended/mct2-57.pgx",
   "files/reference_extended/mct2-58.pgx",
   "files/reference_extended/mct2-59.pgx",
+  "files/reference_extended/mct2-3.pgx",
+  "files/reference_extended/mct2-4.pgx",
+  "files/reference_extended/mct2-5.pgx",
   "files/reference_extended/mct2-60.pgx",
   "files/reference_extended/mct2-61.pgx",
   "files/reference_extended/mct2-62.pgx",
@@ -630,6 +610,9 @@ references = [
   "files/reference_extended/mct2-87.pgx",
   "files/reference_extended/mct2-88.pgx",
   "files/reference_extended/mct2-89.pgx",
+  "files/reference_extended/mct2-6.pgx",
+  "files/reference_extended/mct2-7.pgx",
+  "files/reference_extended/mct2-8.pgx",
   "files/reference_extended/mct2-90.pgx",
   "files/reference_extended/mct2-91.pgx",
   "files/reference_extended/mct2-92.pgx",
@@ -660,6 +643,9 @@ references = [
   "files/reference_extended/mct2-117.pgx",
   "files/reference_extended/mct2-118.pgx",
   "files/reference_extended/mct2-119.pgx",
+  "files/reference_extended/mct2-9.pgx",
+  "files/reference_extended/mct2-10.pgx",
+  "files/reference_extended/mct2-11.pgx",
   "files/reference_extended/mct2-120.pgx",
   "files/reference_extended/mct2-121.pgx",
   "files/reference_extended/mct2-122.pgx",
@@ -690,6 +676,9 @@ references = [
   "files/reference_extended/mct2-147.pgx",
   "files/reference_extended/mct2-148.pgx",
   "files/reference_extended/mct2-149.pgx",
+  "files/reference_extended/mct2-12.pgx",
+  "files/reference_extended/mct2-13.pgx",
+  "files/reference_extended/mct2-14.pgx",
   "files/reference_extended/mct2-150.pgx",
   "files/reference_extended/mct2-151.pgx",
   "files/reference_extended/mct2-152.pgx",
@@ -720,6 +709,21 @@ references = [
   "files/reference_extended/mct2-177.pgx",
   "files/reference_extended/mct2-178.pgx",
   "files/reference_extended/mct2-179.pgx",
+  "files/reference_extended/mct2-15.pgx",
+  "files/reference_extended/mct2-16.pgx",
+  "files/reference_extended/mct2-17.pgx",
+  "files/reference_extended/mct2-18.pgx",
+  "files/reference_extended/mct2-19.pgx",
+  "files/reference_extended/mct2-20.pgx",
+  "files/reference_extended/mct2-21.pgx",
+  "files/reference_extended/mct2-22.pgx",
+  "files/reference_extended/mct2-23.pgx",
+  "files/reference_extended/mct2-24.pgx",
+  "files/reference_extended/mct2-25.pgx",
+  "files/reference_extended/mct2-26.pgx",
+  "files/reference_extended/mct2-27.pgx",
+  "files/reference_extended/mct2-28.pgx",
+  "files/reference_extended/mct2-29.pgx",
 ]
 width = 480
 height = 270
@@ -731,6 +735,7 @@ id = "annex-h/extended/mct3o"
 coding_extension = "multiple-component-transformation"
 input = "files/codestreams_extended/mct3o.j2k"
 codestream_components = 2
+reference_order = "file-number"
 references = [
   "files/reference_extended/mct3o-0.pgx",
   "files/reference_extended/mct3o-1.pgx",
@@ -746,6 +751,7 @@ id = "annex-h/extended/nlt1"
 coding_extension = "non-linear-transformation"
 input = "files/codestreams_extended/nlt1.j2k"
 codestream_components = 3
+reference_order = "file-number"
 references = [
   "files/reference_extended/nlt1-0.pgx",
   "files/reference_extended/nlt1-1.pgx",

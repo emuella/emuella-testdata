@@ -629,6 +629,7 @@ pub struct ExtendedCodestreamComparisonPlan {
     pub retrieval_commit: String,
     pub normative_status: ExtendedCodestreamNormativeStatus,
     pub stated_error_bounds: ExtendedCodestreamStatedErrorBounds,
+    pub stated_reference_order: ExtendedCodestreamStatedReferenceOrder,
     pub acceptance: ExtendedCodestreamAcceptance,
     pub cases: Vec<ExtendedCodestreamComparisonCase>,
 }
@@ -643,6 +644,14 @@ pub enum ExtendedCodestreamNormativeStatus {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExtendedCodestreamStatedErrorBounds {
+    None,
+}
+
+/// What the cited annex says about which output component each reference belongs to. The order each
+/// case uses instead is its [`ExtendedCodestreamReferenceOrder`].
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamStatedReferenceOrder {
     None,
 }
 
@@ -662,14 +671,31 @@ pub struct ExtendedCodestreamComparisonCase {
     pub input: String,
     /// `Csiz`: the components recovered by the inverse spatial wavelet transformation.
     pub codestream_components: u16,
+    pub reference_order: ExtendedCodestreamReferenceOrder,
     /// PGX references indexed by output image component, after every component and non-linear
-    /// transformation the codestream signals.
+    /// transformation the codestream signals, in `reference_order`.
     pub references: Vec<String>,
     /// Sample format shared by every output image component and its reference.
     pub width: u32,
     pub height: u32,
     pub bits_per_sample: u8,
     pub signed: bool,
+}
+
+/// How this project ordered a case's references. Annex H states no order.
+///
+/// The inferred orders were chosen because they make the output of this project's own decoder
+/// match. A case that uses one can show that each component's samples match one distinct
+/// reference, but not that a decoder puts its output components in the right order.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamReferenceOrder {
+    /// Component `i` has the reference whose file name ends in number `i`.
+    FileNumber,
+    /// The file numbers sorted as text that `pgx` follows: 0, 10 to 19, 1, 20 to 29, 2, and so on.
+    InferredFromDecodedSamplesByComponent,
+    /// The same sort applied to groups of three consecutive files, each kept in numeric order.
+    InferredFromDecodedSamplesByComponentTriple,
 }
 
 /// The extended coding tools of ISO/IEC 15444-4:2024 H.1.

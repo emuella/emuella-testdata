@@ -256,17 +256,20 @@ measurement, never as a conformance test. Its four cases bind the ISO/IEC
 references. Annex H is informative, and H.1 says the material comes without
 compliance procedures or error bounds. The plan records both facts
 (`normative_status = "informative"` and `stated_error_bounds = "none"`) and the
-project's consequence, `acceptance = "measured-only"`. Neither the schema nor
-the catalogue tool accepts a limit, a compliance class or a profile in it.
+project's consequence, `acceptance = "measured-only"`. The plan also records
+that Annex H does not say which output component each reference belongs to
+(`stated_reference_order = "none"`). Neither the schema nor the catalogue tool
+accepts a limit, a compliance class or a profile in it.
 
-For each case, decode the whole codestream at full resolution with every
-layer. Produce every output image component, after the inverse component or
-non-linear transformations it signals, as integers at the declared depth and
-signedness. `references[i]` is the reference of output component `i`, so its
-length is the output component count. That count differs from
-`codestream_components`, the SIZ component count, when a component
-transformation creates or discards components: `mct3o` codes two components
-and outputs three. Read each PGX header; all of these references are 8-bit,
+For each case, decode the whole codestream at full resolution with every layer.
+Produce every output image component, after the inverse component or non-linear
+transformations it signals, as integers at the declared depth and signedness.
+`references[i]` is the reference of output component `i`, in the order that
+`reference_order` names (see below), so its length is the output component
+count. Do not derive the pairing from the numbers in the file names. That count
+differs from `codestream_components`, the SIZ component count, when a component
+transformation creates or discards components: `mct3o` codes two components and
+outputs three. Read each PGX header; all of these references are 8-bit,
 unsigned, 480 x 270 and big-endian.
 
 Report the peak absolute error and mean-squared error of each component, or
@@ -276,7 +279,35 @@ names the tool of H.1 a case exercises, so that a decoder without it can report
 the case as not implemented. The catalogue tool rejects a plan that shares an
 input or reference with `decoded_pixel_comparison` or
 `rendered_pixel_comparison`, whose input is not in an `annex-h/` inspection
-cohort, or whose reference names do not follow Table H.1's component order.
+cohort, or whose references are not in the order recorded for that codestream.
+
+`reference_order` says how this project ordered the references of a case:
+
+- `file-number` (`mct3o` and `nlt1`): component `i` has the file numbered `i`.
+- `inferred-from-decoded-samples-by-component` (`mct1`): the file numbers sorted
+  as text, as a file-name sort that ignores punctuation puts them. Components
+  0, 1, 2 and so on have files 0, 10 to 19, 1, 20 to 29, 2, 30 to 39, 3, 40 to
+  49, 4, 50 to 59, 5, 6, 7, 8 and 9.
+- `inferred-from-decoded-samples-by-component-triple` (`mct2`): the same sort
+  applied to the 60 groups of three consecutive files, each group kept in
+  numeric order. The components have files 0 to 2, 30 to 59, 3 to 5, 60 to 89, 6
+  to 8, and so on.
+
+This project inferred the last two orders from the output of its own decoder;
+Annex H does not state them. Up to suite revision 26 both cases were in
+file-number order. The decoder's peak error was then 1 for component 0 of `mct1`
+and components 0 to 2 of `mct2`, and at least 107 for every other component
+([emuella-j2k#285](https://github.com/emuella/emuella-j2k/pull/285)). In the
+inferred orders it was 1 for every component. The order was found on `mct1` and
+then tried, by groups of three, on `mct2`.
+
+That sets a limit on both cases. Because a decoder's output chose the pairing,
+they cannot show that a decoder puts its output components in the right order.
+They can show only that each component's samples match one distinct reference.
+A decoder that orders its components differently would report large errors here
+without being shown wrong. Say so wherever results of `mct1` or `mct2` are
+reported. The order of `mct3o` was fixed before it was decoded, so this limit
+does not apply to it.
 
 The project sets no limit of its own, for three reasons:
 
