@@ -266,11 +266,11 @@ Produce every output image component, after the inverse component or non-linear
 transformations it signals, as integers at the declared depth and signedness.
 `references[i]` is the reference of output component `i`, in the order that
 `reference_order` names (see below), so its length is the output component
-count. Do not derive the pairing from the numbers in the file names. That count
-differs from `codestream_components`, the SIZ component count, when a component
-transformation creates or discards components: `mct3o` codes two components and
-outputs three. Read each PGX header; all of these references are 8-bit,
-unsigned, 480 x 270 and big-endian.
+count. That count differs from `codestream_components`, the SIZ component count,
+when a component transformation creates or discards components: `mct3o` codes two
+components and outputs three. Do not derive the pairing from the numbers in the
+file names. Read each PGX header; all of these references are 8-bit, unsigned,
+480 x 270 and big-endian.
 
 Report the peak absolute error and mean-squared error of each component, or
 that the decoder refused or failed the case. Do not report a pass, and do not
@@ -306,8 +306,14 @@ they cannot show that a decoder puts its output components in the right order.
 They can show only that each component's samples match one distinct reference.
 A decoder that orders its components differently would report large errors here
 without being shown wrong. Say so wherever results of `mct1` or `mct2` are
-reported. The order of `mct3o` was fixed before it was decoded, so this limit
-does not apply to it.
+reported.
+
+`mct3o` and `nlt1` are not limited in this way. Their file-number order was fixed
+in suite revision 26, before this project's decoder could decode either
+codestream, and has not changed since. In that order the decoder's peak error
+was 1 for every component of `mct3o` and 2 for every component of `nlt1`
+([emuella-j2k#288](https://github.com/emuella/emuella-j2k/pull/288)). These
+errors are measurements, not acceptance limits.
 
 The project sets no limit of its own, for three reasons:
 
