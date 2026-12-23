@@ -343,6 +343,94 @@ depth of the output components (ISO/IEC 15444-2:2021 J.2.1 and K.1.2, PDF pages
 component transformation in COD, which Table H.1 does not mention; it precedes
 the non-linear transformation.
 
+### JPX files (Annex H)
+
+When a suite supplies a `jpx_file_comparison` plan, treat it as a measurement,
+never as a conformance test. Its three cases bind the JPX files of ISO/IEC
+15444-4:2024 H.3 to all four of their TIFF references. The terms are those of
+the extended codestreams above: Annex H is informative and gives no compliance
+procedure or error bound, so the plan has `acceptance = "measured-only"` and
+admits no limit, compliance class or profile. Report errors, or that the reader
+refused or failed the case. Do not report a pass, and do not count a case
+towards an Annex C class or an Annex G claim. The catalogue tool rejects a plan
+that shares an input or reference with any other comparison plan.
+
+`pictures[i]` is compositing layer `i`. None of the files has a Codestream
+Registration box, so layer `i` is codestream `i` (ISO/IEC 15444-2:2021 M.5.1.1),
+counting Contiguous Codestream and Fragment Table boxes in file order. A
+picture's fields hold after its headers are resolved against the defaults in the
+JP2 Header box (M.5.2.1). `features` names what the file exercises, so that a
+reader without it can report the case as not implemented.
+
+| Case | Pictures | Exercises |
+| --- | --- | --- |
+| `float` | One, 539 x 359, three signed 16-bit components read as half floats, sRGB | Non-linear transformation; Pixel Format box |
+| `multi-img` | Two, each 480 x 270, three unsigned 8-bit components, sRGB | Two compositing layers |
+| `reboxing` | 480 x 270, three unsigned 8-bit components, sRGB; and 240 x 135, one unsigned 8-bit component, greyscale | Two compositing layers; Fragment Table boxes; Cross-Reference boxes for the second picture's image header, colour specification and channel definition |
+
+#### Which picture a reference shows
+
+Table H.2 names the references of each file but not the picture each one shows
+(`stated_picture_mapping = "none"`). Each reference's `mapping` says how this
+project settled it. No file was decoded and no decoder's output was consulted.
+
+- `sole-picture` (`float`): the file has one picture and one reference.
+- `inferred-from-file-number` (`multi-img`): picture `i` has the reference whose
+  name ends in number `i`. The two pictures have the same size and format, so
+  nothing in the headers confirms the inference. If both references show large
+  errors, compare them the other way round before suspecting the decoder, and
+  report the result rather than exchanging the references.
+- `inferred-from-picture-shape` (`reboxing`): the one reference is 480 x 270 with
+  three channels, which only the first picture matches. The second picture has
+  no reference, so a comparison says nothing about it or about the
+  Cross-Reference boxes, which only its headers use.
+
+#### Reading the references
+
+Every reference is an uncompressed, chunky TIFF with one image.
+
+- `float.tif` holds 32-bit floating-point samples, not the half floats of the
+  file. Widen the decoded half floats, which is exact, and compare them as
+  floating-point values. The reference has values above 1 and none that are
+  negative, infinite or NaN; do not clamp either side.
+- The two `multi_img` references are big-endian and have a fourth channel that
+  the file does not have (`extra_channel = "constant-opaque"`). Compare the first
+  three channels. Both embed an ICC profile, whose contents this project has not
+  examined, while the file specifies the enumerated sRGB colourspace. Settle what
+  the profile describes before attributing a colour difference to a decoder.
+- `reboxing.tif` holds the three channels alone, with no ICC profile.
+
+#### Where the texts and the files disagree
+
+`discrepancies` records both sides of each disagreement and corrects neither.
+The box listings supplied with the files (`description`) agree with their
+structure and header fields, with one exception for `reboxing` below. The
+listings do not show the contents of the Media Data boxes, so for `reboxing` they
+omit the headers that the Cross-Reference boxes point to and both codestreams.
+Those values come from the file itself.
+
+- H.3 counts two test files; Table H.2 lists three, and there are three.
+- Table H.2 writes `multi-img` with a hyphen; the files have an underscore.
+- The listing of `reboxing` gives each Fragment List box within a Cross-Reference
+  box the offset of the Cross-Reference box, 12 bytes too early.
+- All three files set MinV to 0 in the File Type box, where Part 2 requires 1.
+- `reboxing` departs from Part 2 in five more ways. Media Data boxes separate the
+  File Type box from the Reader Requirements box. The Reader Requirements box does
+  not list the out-of-order fragments that the file has. The file claims the JPX
+  baseline, but its first codestream has fragments out of order and its JP2 Header
+  box follows Media Data boxes. A Cross-Reference box lies within a Colour Group
+  box, which M.11.4 does not allow but Table H.2 describes.
+
+A reader that enforces these rules refuses the files. Report such a refusal with
+the rule. This contract does not say that a reader has to accept them.
+
+The contract follows Annex H, H.1, H.3 and Table H.2 (PDF pages 51 and 52) at the
+retrieval revision the Annex C records use, and ISO/IEC 15444-2:2021 M.5.1.1,
+M.5.2.1, M.8, M.9.2.5, M.9.2.7, M.11.1, M.11.4 and M.11.7.8 (PDF pages 164, 165,
+175, 177, 182 to 188 and 206 to 208) at retrieval revision
+`cfb91bb6371f797e23b4a589faa555746fef4be6`. The remaining values come from the
+boxes, the SIZ, COD and NLT marker segments and the TIFF tags of the locked files.
+
 Do not embed external files with `include_bytes!`, copy them into crate test
 directories, or make a test-data repository a Cargo dependency. The harness
 should consume paths at runtime.

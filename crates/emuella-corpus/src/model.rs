@@ -174,6 +174,8 @@ pub struct SuiteManifest {
     #[serde(default)]
     pub extended_codestream_comparison: Option<ExtendedCodestreamComparisonPlan>,
     #[serde(default)]
+    pub jpx_file_comparison: Option<JpxFileComparisonPlan>,
+    #[serde(default)]
     pub notes: Vec<String>,
 }
 
@@ -704,6 +706,149 @@ pub enum ExtendedCodestreamReferenceOrder {
 pub enum ExtendedCodestreamCodingExtension {
     MultipleComponentTransformation,
     NonLinearTransformation,
+}
+
+/// The JPX files of the informative ISO/IEC 15444-4:2024 Annex H, kept apart from the Annex C,
+/// Annex G and extended-codestream plans. Annex H states no compliance procedure and no error
+/// bound, so the plan carries neither a compliance class nor a limit, and no result of it is a
+/// pass.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct JpxFileComparisonPlan {
+    pub pack_id: String,
+    pub standard: String,
+    pub clauses: Vec<String>,
+    pub retrieval_commit: String,
+    pub normative_status: ExtendedCodestreamNormativeStatus,
+    pub stated_error_bounds: ExtendedCodestreamStatedErrorBounds,
+    pub stated_picture_mapping: JpxStatedPictureMapping,
+    pub acceptance: ExtendedCodestreamAcceptance,
+    pub cases: Vec<JpxFileComparisonCase>,
+    /// Places where a cited text and the locked files disagree. Neither side is corrected.
+    pub discrepancies: Vec<JpxDiscrepancy>,
+}
+
+/// What the cited annex says about which picture of a file each reference shows. It names the
+/// references of each file, and no more. The mapping used is each reference's
+/// [`JpxReferenceMapping`].
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxStatedPictureMapping {
+    None,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct JpxFileComparisonCase {
+    pub id: String,
+    pub input: String,
+    /// The box listing that the Annex H material supplies for `input`.
+    pub description: String,
+    /// What the file exercises, so that a reader without it can report "not implemented".
+    pub features: Vec<JpxFeature>,
+    /// One picture for each compositing layer, in sequence order. None of the files has a
+    /// Codestream Registration box, so picture `i` is codestream `i`, counting Contiguous
+    /// Codestream and Fragment Table boxes in file order (ISO/IEC 15444-2:2021 M.5.1.1).
+    pub pictures: Vec<JpxPicture>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, Ord, PartialEq, PartialOrd)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxFeature {
+    MultipleCompositingLayers,
+    FragmentTable,
+    CrossReference,
+    NonLinearTransformation,
+    HalfFloatPixelFormat,
+}
+
+/// The properties of one compositing layer after its headers are resolved against the defaults in
+/// the JP2 Header box. Every component has the same sample format.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct JpxPicture {
+    pub width: u32,
+    pub height: u32,
+    pub components: u16,
+    pub bits_per_sample: u8,
+    pub signed: bool,
+    pub pixel_format: JpxPixelFormat,
+    pub colour_space: JpxColourSpace,
+    /// Absent when the material has no reference for this picture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<JpxPictureReference>,
+}
+
+/// How the bits of a decoded integer sample are to be read.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxPixelFormat {
+    /// No Pixel Format box applies.
+    Integer,
+    /// The Pixel Format box gives binary16 for every channel (ISO/IEC 15444-2:2021 M.11.7.8).
+    HalfFloat,
+}
+
+/// The enumerated colourspace that applies to a picture.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxColourSpace {
+    Srgb,
+    Greyscale,
+}
+
+/// A TIFF reference with the width and height of its picture. Its first channels are the
+/// components of the picture, in order.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct JpxPictureReference {
+    pub path: String,
+    pub mapping: JpxReferenceMapping,
+    pub sample_format: JpxReferenceSampleFormat,
+    pub bits_per_sample: u8,
+    pub extra_channel: JpxReferenceExtraChannel,
+    /// Whether the TIFF embeds an ICC profile. The contents of the profile are not recorded.
+    pub embedded_icc_profile: bool,
+}
+
+/// How this project settled which picture a reference shows. No decode was consulted.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxReferenceMapping {
+    /// The file has one picture and one reference.
+    SolePicture,
+    /// Inferred: picture `i` has the reference whose file name ends in number `i`.
+    InferredFromFileNumber,
+    /// Inferred: only this picture of the file has the size and channel count of the reference.
+    InferredFromPictureShape,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxReferenceSampleFormat {
+    UnsignedInteger,
+    FloatingPoint,
+}
+
+/// What a reference holds after the channels of its picture.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum JpxReferenceExtraChannel {
+    None,
+    /// An opacity channel at full scale in every pixel, which the file does not have.
+    ConstantOpaque,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct JpxDiscrepancy {
+    pub cases: Vec<String>,
+    /// The cited text.
+    pub source: String,
+    /// What the cited text says, in this project's words.
+    pub stated: String,
+    /// What the files hold.
+    pub found: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

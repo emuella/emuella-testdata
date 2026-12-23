@@ -56,6 +56,12 @@ compliance class. Its results are measurements and support no conformance
 claim. Annex H states no reference order either, and each case records whether
 this project inferred its order from decoded samples.
 
+The JPX files of the same annex have a fourth contract, `jpx_file_comparison`,
+under the same terms. It binds each picture of a file, rather than each
+component, to a TIFF reference, and records how the picture was chosen, because
+Annex H does not say. Two of the three files hold two pictures. The contract
+also lists the places where the cited texts and the locked files disagree.
+
 The JSON Schema owns portable per-field shape: required fields, types, fixed
 rendering values, numeric bounds, authority text containing at least one ASCII
 graphic byte (`!` to `~`), and safe lexical path forms. Other surrounding text
