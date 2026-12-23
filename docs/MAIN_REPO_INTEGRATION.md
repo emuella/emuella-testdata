@@ -294,9 +294,11 @@ own derivation, fixed before any decode result is consulted, and a schema
 change that labels it as the project's rather than Annex H's.
 
 The contracts follow Annex H, H.1, H.2 and Table H.1 (PDF pages 51 and 52) at
-the retrieval revision the Annex C records use. Table H.1 prints no dimensions
-or depths and leaves `nlt1`'s component count implicit. Those come from the
-SIZ, CBD and NLT marker segments, which agree with the PGX headers. With a
+the retrieval revision the Annex C records use. Table H.1 prints no image
+dimensions, states an output depth and signedness only for `mct1` (8-bit
+unsigned), and gives `nlt1`'s component count only through its reference names.
+The remaining values come from the SIZ, CBD and NLT marker segments. Those
+segments and the PGX headers agree with each other and with Table H.1. With a
 component transformation the CBD marker segment, not SIZ, gives the number and
 depth of the output components (ISO/IEC 15444-2:2021 J.2.1 and K.1.2, PDF pages
 132, 146 and 147, retrieval revision
