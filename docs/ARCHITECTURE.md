@@ -50,6 +50,11 @@ codec worker or runner must execute this plan later against an already
 materialised and verified pack; the catalogue neither acquires missing data
 nor supplies a decoder fallback.
 
+Annex H of ISO/IEC 15444-4:2024 is informative, so its extended codestreams have
+a third contract, `extended_codestream_comparison`, which admits no limit and no
+compliance class. Its results are measurements and support no conformance
+claim.
+
 The JSON Schema owns portable per-field shape: required fields, types, fixed
 rendering values, numeric bounds, authority text containing at least one ASCII
 graphic byte (`!` to `~`), and safe lexical path forms. Other surrounding text

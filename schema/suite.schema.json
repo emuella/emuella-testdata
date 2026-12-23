@@ -383,6 +383,55 @@
         }
       }
     },
+    "extended_codestream_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pack_id", "standard", "clauses", "retrieval_commit", "normative_status",
+        "stated_error_bounds", "acceptance", "cases"
+      ],
+      "properties": {
+        "pack_id": { "type": "string", "minLength": 1 },
+        "standard": { "type": "string", "minLength": 1, "pattern": "[!-~]" },
+        "clauses": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "pattern": "[!-~]" }
+        },
+        "retrieval_commit": {
+          "type": "string", "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        },
+        "normative_status": { "const": "informative" },
+        "stated_error_bounds": { "const": "none" },
+        "acceptance": { "const": "measured-only" },
+        "cases": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id", "coding_extension", "input", "codestream_components", "references",
+              "width", "height", "bits_per_sample", "signed"
+            ],
+            "properties": {
+              "id": { "type": "string", "pattern": "^annex-h/extended/[a-z0-9]+(?![\\s\\S])" },
+              "coding_extension": {
+                "enum": ["multiple-component-transformation", "non-linear-transformation"]
+              },
+              "input": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.j2k(?![\\s\\S])" },
+              "codestream_components": { "type": "integer", "minimum": 1, "maximum": 16384 },
+              "references": {
+                "type": "array", "minItems": 1, "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.pgx(?![\\s\\S])" }
+              },
+              "width": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+              "height": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+              "bits_per_sample": { "type": "integer", "minimum": 1, "maximum": 38 },
+              "signed": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
     "notes": {
       "type": "array",
       "items": { "type": "string" }

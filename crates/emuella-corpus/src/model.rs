@@ -172,6 +172,8 @@ pub struct SuiteManifest {
     #[serde(default)]
     pub rendered_pixel_comparison: Option<RenderedPixelComparisonPlan>,
     #[serde(default)]
+    pub extended_codestream_comparison: Option<ExtendedCodestreamComparisonPlan>,
+    #[serde(default)]
     pub notes: Vec<String>,
 }
 
@@ -613,6 +615,69 @@ pub struct DecodedPixelComparisonAlternative {
     pub signed: bool,
     pub peak_error_limit: u64,
     pub mean_squared_error_limit: f64,
+}
+
+/// The ISO/IEC 15444-2 codestreams of the informative ISO/IEC 15444-4:2024 Annex H, kept apart
+/// from the Annex C and Annex G plans. Annex H states no compliance procedure and no error bound,
+/// so the plan carries neither a compliance class nor a limit, and no result of it is a pass.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtendedCodestreamComparisonPlan {
+    pub pack_id: String,
+    pub standard: String,
+    pub clauses: Vec<String>,
+    pub retrieval_commit: String,
+    pub normative_status: ExtendedCodestreamNormativeStatus,
+    pub stated_error_bounds: ExtendedCodestreamStatedErrorBounds,
+    pub acceptance: ExtendedCodestreamAcceptance,
+    pub cases: Vec<ExtendedCodestreamComparisonCase>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamNormativeStatus {
+    Informative,
+}
+
+/// What the cited annex says about error bounds, as distinct from what this project does about it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamStatedErrorBounds {
+    None,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamAcceptance {
+    /// Report the errors of every component; do not derive a pass or failure from their size.
+    MeasuredOnly,
+}
+
+/// One extended codestream and the reference of every output image component.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtendedCodestreamComparisonCase {
+    pub id: String,
+    pub coding_extension: ExtendedCodestreamCodingExtension,
+    pub input: String,
+    /// `Csiz`: the components recovered by the inverse spatial wavelet transformation.
+    pub codestream_components: u16,
+    /// PGX references indexed by output image component, after every component and non-linear
+    /// transformation the codestream signals.
+    pub references: Vec<String>,
+    /// Sample format shared by every output image component and its reference.
+    pub width: u32,
+    pub height: u32,
+    pub bits_per_sample: u8,
+    pub signed: bool,
+}
+
+/// The extended coding tools of ISO/IEC 15444-4:2024 H.1.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtendedCodestreamCodingExtension {
+    MultipleComponentTransformation,
+    NonLinearTransformation,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

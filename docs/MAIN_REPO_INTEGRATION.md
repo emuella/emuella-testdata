@@ -248,6 +248,64 @@ Annex C reference in the pack, the three Class 1HF PGX headers declare
 little-endian (`LM`) sample order, so read each header's byte order rather than
 assuming big-endian samples.
 
+### Extended codestreams (Annex H)
+
+When a suite supplies an `extended_codestream_comparison` plan, treat it as a
+measurement, never as a conformance test. Its four cases bind the ISO/IEC
+15444-2 codestreams of ISO/IEC 15444-4:2024 Annex H to all 246 of their PGX
+references. Annex H is informative, and H.1 says the material comes without
+compliance procedures or error bounds. The plan records both facts
+(`normative_status = "informative"` and `stated_error_bounds = "none"`) and the
+project's consequence, `acceptance = "measured-only"`. Neither the schema nor
+the catalogue tool accepts a limit, a compliance class or a profile in it.
+
+For each case, decode the whole codestream at full resolution with every
+layer. Produce every output image component, after the inverse component or
+non-linear transformations it signals, as integers at the declared depth and
+signedness. `references[i]` is the reference of output component `i`, so its
+length is the output component count. That count differs from
+`codestream_components`, the SIZ component count, when a component
+transformation creates or discards components: `mct3o` codes two components
+and outputs three. Read each PGX header; all of these references are 8-bit,
+unsigned, 480 x 270 and big-endian.
+
+Report the peak absolute error and mean-squared error of each component, or
+that the decoder refused or failed the case. Do not report a pass, and do not
+count a case towards an Annex C class or an Annex G claim. `coding_extension`
+names the tool of H.1 a case exercises, so that a decoder without it can report
+the case as not implemented. The catalogue tool rejects a plan that shares an
+input or reference with `decoded_pixel_comparison` or
+`rendered_pixel_comparison`, whose input is not in an `annex-h/` inspection
+cohort, or whose reference names do not follow Table H.1's component order.
+
+The project sets no limit of its own, for three reasons:
+
+- All four codestreams use the irreversible 9-7 transformation. ISO/IEC
+  15444-1:2024 E.1.1.2 leaves the reconstruction parameter to the decoder, so
+  correct decoders can differ.
+- How far they can differ depends on the magnitude bits actually decoded in
+  each code-block, not only on the step sizes in QCD and QCC. A limit taken from
+  the signalled steps alone could reject a correct decoder.
+- Annex H does not say how the references were made: from the original images,
+  or by a decoder with stated reconstruction choices.
+
+Do not turn an observed error into a limit. A later project limit needs its
+own derivation, fixed before any decode result is consulted, and a schema
+change that labels it as the project's rather than Annex H's.
+
+The contracts follow Annex H, H.1, H.2 and Table H.1 (PDF pages 51 and 52) at
+the retrieval revision the Annex C records use. Table H.1 prints no image
+dimensions, states an output depth and signedness only for `mct1` (8-bit
+unsigned), and gives `nlt1`'s component count only through its reference names.
+The remaining values come from the SIZ, CBD and NLT marker segments. Those
+segments and the PGX headers agree with each other and with Table H.1. With a
+component transformation the CBD marker segment, not SIZ, gives the number and
+depth of the output components (ISO/IEC 15444-2:2021 J.2.1 and K.1.2, PDF pages
+132, 146 and 147, retrieval revision
+`cfb91bb6371f797e23b4a589faa555746fef4be6`). `nlt1` also signals the Part 1
+component transformation in COD, which Table H.1 does not mention; it precedes
+the non-linear transformation.
+
 Do not embed external files with `include_bytes!`, copy them into crate test
 directories, or make a test-data repository a Cargo dependency. The harness
 should consume paths at runtime.
