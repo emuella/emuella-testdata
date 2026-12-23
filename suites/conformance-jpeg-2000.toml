@@ -1,8 +1,8 @@
 schema_version = 1
 id = "layer2/conformance-jpeg-2000"
-revision = 27
+revision = 28
 name = "JPEG 2000 and HTJ2K decoder conformance"
-description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, and JPH qualification material."
+description = "ISO/IEC 15444-4:2024 fourth-edition J2K, HTJ2K, JP2, JPH, and JPX qualification material."
 layer = 2
 purposes = ["conformance", "file-format-conformance"]
 gating = true
@@ -10,7 +10,8 @@ missing_policy = "fail"
 notes = [
   "The authoritative edition-4 archive and complete expanded tree are locked; absence is a qualification failure.",
   "Annex C, Annex G, and informative Annex H results must remain distinct.",
-  "Annex H states no error bounds, so extended_codestream_comparison results are measurements and never a pass or a compliance claim.",
+  "Annex H states no error bounds, so extended_codestream_comparison and jpx_file_comparison results are measurements and never a pass or a compliance claim.",
+  "Annex H does not say which picture of a JPX file each reference shows. This project inferred it for multi_img and reboxing from file names and header fields, before any decode.",
   "Annex H states no reference order. This project inferred the mct1 and mct2 orders from its own decoded samples, so those cases cannot show that a decoder orders its output components correctly.",
 ]
 
@@ -761,6 +762,172 @@ width = 480
 height = 270
 bits_per_sample = 8
 signed = false
+
+[jpx_file_comparison]
+pack_id = "jpeg-2000/conformance"
+standard = "ISO/IEC 15444-4:2024"
+clauses = ["Annex H", "H.1", "H.3", "Table H.2"]
+retrieval_commit = "725ecba70e5d03eff3f6ce9626bb9cb08dd4e0c7"
+normative_status = "informative"
+stated_error_bounds = "none"
+stated_picture_mapping = "none"
+acceptance = "measured-only"
+
+[[jpx_file_comparison.cases]]
+id = "annex-h/jpx/float"
+input = "files/testfiles_jpx/float.jpx"
+description = "files/descriptions_jpx/float.txt"
+features = [
+  "non-linear-transformation",
+  "half-float-pixel-format",
+]
+
+[[jpx_file_comparison.cases.pictures]]
+width = 539
+height = 359
+components = 3
+bits_per_sample = 16
+signed = true
+pixel_format = "half-float"
+colour_space = "srgb"
+
+[jpx_file_comparison.cases.pictures.reference]
+path = "files/reference_jpx/float.tif"
+mapping = "sole-picture"
+sample_format = "floating-point"
+bits_per_sample = 32
+extra_channel = "none"
+embedded_icc_profile = false
+
+[[jpx_file_comparison.cases]]
+id = "annex-h/jpx/multi-img"
+input = "files/testfiles_jpx/multi_img.jpx"
+description = "files/descriptions_jpx/multi_img.txt"
+features = ["multiple-compositing-layers"]
+
+[[jpx_file_comparison.cases.pictures]]
+width = 480
+height = 270
+components = 3
+bits_per_sample = 8
+signed = false
+pixel_format = "integer"
+colour_space = "srgb"
+
+[jpx_file_comparison.cases.pictures.reference]
+path = "files/reference_jpx/multi_img-0.tif"
+mapping = "inferred-from-file-number"
+sample_format = "unsigned-integer"
+bits_per_sample = 8
+extra_channel = "constant-opaque"
+embedded_icc_profile = true
+
+[[jpx_file_comparison.cases.pictures]]
+width = 480
+height = 270
+components = 3
+bits_per_sample = 8
+signed = false
+pixel_format = "integer"
+colour_space = "srgb"
+
+[jpx_file_comparison.cases.pictures.reference]
+path = "files/reference_jpx/multi_img-1.tif"
+mapping = "inferred-from-file-number"
+sample_format = "unsigned-integer"
+bits_per_sample = 8
+extra_channel = "constant-opaque"
+embedded_icc_profile = true
+
+[[jpx_file_comparison.cases]]
+id = "annex-h/jpx/reboxing"
+input = "files/testfiles_jpx/reboxing.jpx"
+description = "files/descriptions_jpx/reboxing.txt"
+features = [
+  "multiple-compositing-layers",
+  "fragment-table",
+  "cross-reference",
+]
+
+[[jpx_file_comparison.cases.pictures]]
+width = 480
+height = 270
+components = 3
+bits_per_sample = 8
+signed = false
+pixel_format = "integer"
+colour_space = "srgb"
+
+[jpx_file_comparison.cases.pictures.reference]
+path = "files/reference_jpx/reboxing.tif"
+mapping = "inferred-from-picture-shape"
+sample_format = "unsigned-integer"
+bits_per_sample = 8
+extra_channel = "none"
+embedded_icc_profile = false
+
+[[jpx_file_comparison.cases.pictures]]
+width = 240
+height = 135
+components = 1
+bits_per_sample = 8
+signed = false
+pixel_format = "integer"
+colour_space = "greyscale"
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/float", "annex-h/jpx/multi-img", "annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-4:2024 H.3"
+stated = "The directory holds two test files."
+found = "Table H.2 lists three, and the archive holds three."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/multi-img"]
+source = "ISO/IEC 15444-4:2024 Table H.2"
+stated = "The reference names begin with multi-img, with a hyphen."
+found = "The files begin with multi_img, with an underscore."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "files/descriptions_jpx/reboxing.txt"
+stated = "The Fragment List boxes within the three Cross-Reference boxes start at bytes 39885, 43358 and 43394."
+found = "They start at bytes 39897, 43370 and 43406. The listed offsets are those of the Cross-Reference boxes."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/float", "annex-h/jpx/multi-img", "annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.8"
+stated = "MinV in the File Type box is 1."
+found = "MinV is 0."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.9.2.5"
+stated = "A baseline JPX file, which the jpxb compatibility entry claims, holds the fragments of the codestream of its first compositing layer in list order."
+found = "The fragment table of the first codestream goes back towards the start of the file twice."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.9.2.7"
+stated = "A baseline JPX file, which the jpxb compatibility entry claims, holds the JP2 Header box before any Media Data box."
+found = "Eight Media Data boxes come before the JP2 Header box."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.11.1"
+stated = "The Reader Requirements box comes immediately after the File Type box."
+found = "Two Media Data boxes lie between them."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.11.1 and Table M.14"
+stated = "The Reader Requirements box lists the features the file uses, and value 14 is for a codestream with fragments in the file but out of order."
+found = "The box lists only values 2 and 5."
+
+[[jpx_file_comparison.discrepancies]]
+cases = ["annex-h/jpx/reboxing"]
+source = "ISO/IEC 15444-2:2021 M.11.4"
+stated = "A Cross-Reference box is found only within Codestream Header, Compositing Layer Header and Association boxes."
+found = "One lies within the Colour Group box of the second Compositing Layer Header box, as Table H.2 of ISO/IEC 15444-4:2024 describes."
 
 [decoded_pixel_comparison]
 pack_id = "jpeg-2000/conformance"

@@ -383,6 +383,109 @@
         }
       }
     },
+    "jpx_file_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pack_id", "standard", "clauses", "retrieval_commit", "normative_status",
+        "stated_error_bounds", "stated_picture_mapping", "acceptance", "cases", "discrepancies"
+      ],
+      "properties": {
+        "pack_id": { "type": "string", "minLength": 1 },
+        "standard": { "type": "string", "minLength": 1, "pattern": "[!-~]" },
+        "clauses": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "pattern": "[!-~]" }
+        },
+        "retrieval_commit": {
+          "type": "string", "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        },
+        "normative_status": { "const": "informative" },
+        "stated_error_bounds": { "const": "none" },
+        "stated_picture_mapping": { "const": "none" },
+        "acceptance": { "const": "measured-only" },
+        "cases": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "input", "description", "features", "pictures"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^annex-h/jpx/[a-z0-9-]+(?![\\s\\S])" },
+              "input": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.jpx(?![\\s\\S])" },
+              "description": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.txt(?![\\s\\S])" },
+              "features": {
+                "type": "array", "minItems": 1,
+                "items": {
+                  "enum": [
+                    "multiple-compositing-layers", "fragment-table", "cross-reference",
+                    "non-linear-transformation", "half-float-pixel-format"
+                  ]
+                }
+              },
+              "pictures": {
+                "type": "array", "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "width", "height", "components", "bits_per_sample", "signed", "pixel_format",
+                    "colour_space"
+                  ],
+                  "properties": {
+                    "width": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+                    "height": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+                    "components": { "type": "integer", "minimum": 1, "maximum": 16384 },
+                    "bits_per_sample": { "type": "integer", "minimum": 1, "maximum": 38 },
+                    "signed": { "type": "boolean" },
+                    "pixel_format": { "enum": ["integer", "half-float"] },
+                    "colour_space": { "enum": ["srgb", "greyscale"] },
+                    "reference": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "path", "mapping", "sample_format", "bits_per_sample", "extra_channel",
+                        "embedded_icc_profile"
+                      ],
+                      "properties": {
+                        "path": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.tif(?![\\s\\S])" },
+                        "mapping": {
+                          "enum": [
+                            "sole-picture", "inferred-from-file-number",
+                            "inferred-from-picture-shape"
+                          ]
+                        },
+                        "sample_format": { "enum": ["unsigned-integer", "floating-point"] },
+                        "bits_per_sample": { "enum": [8, 16, 32] },
+                        "extra_channel": { "enum": ["none", "constant-opaque"] },
+                        "embedded_icc_profile": { "type": "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "discrepancies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cases", "source", "stated", "found"],
+            "properties": {
+              "cases": {
+                "type": "array", "minItems": 1, "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^annex-h/jpx/[a-z0-9-]+(?![\\s\\S])" }
+              },
+              "source": { "type": "string", "minLength": 1, "pattern": "[!-~]" },
+              "stated": { "type": "string", "minLength": 1, "pattern": "[!-~]" },
+              "found": { "type": "string", "minLength": 1, "pattern": "[!-~]" }
+            }
+          }
+        }
+      }
+    },
     "extended_codestream_comparison": {
       "type": "object",
       "additionalProperties": false,

@@ -3,8 +3,10 @@ use crate::model::{
     DecodedPixelDecoder, DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId,
     DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep,
     ExtendedCodestreamCodingExtension, ExtendedCodestreamReferenceOrder, InspectionClassification,
-    InspectionExpectation, InspectionFormat, PackKind, PackManifest, RenderedColourSpace,
-    RenderedReferenceLayout, ReviewState, SuiteManifest,
+    InspectionExpectation, InspectionFormat, JpxColourSpace, JpxFeature, JpxFileComparisonCase,
+    JpxFileComparisonPlan, JpxPicture, JpxPictureReference, JpxPixelFormat, JpxReferenceMapping,
+    JpxReferenceSampleFormat, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
+    ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -290,6 +292,9 @@ impl Catalogue {
             }
             if let Some(comparison) = &suite.extended_codestream_comparison {
                 validate_extended_codestream_comparison_plan(suite, comparison, &self.packs)?;
+            }
+            if let Some(comparison) = &suite.jpx_file_comparison {
+                validate_jpx_file_comparison_plan(suite, comparison, &self.packs)?;
             }
         }
 
@@ -1157,6 +1162,235 @@ fn validate_extended_codestream_comparison_plan(
         }
     }
     Ok(())
+}
+
+const JPX_FILE_ID_PREFIX: &str = "annex-h/jpx/";
+
+/// Validates the informative Annex H JPX plan and its separation from every other comparison plan.
+/// The model already excludes limits and compliance classes from it.
+fn validate_jpx_file_comparison_plan(
+    suite: &SuiteManifest,
+    comparison: &JpxFileComparisonPlan,
+    packs: &BTreeMap<String, LocatedPack>,
+) -> Result<(), CatalogueError> {
+    let reject = |detail: String| {
+        Err(CatalogueError::message(format!(
+            "suite {} JPX-file {detail}",
+            suite.id
+        )))
+    };
+    let Some(selected) = suite
+        .packs
+        .iter()
+        .find(|selected| selected.id == comparison.pack_id)
+    else {
+        return reject(format!("plan names unselected pack {}", comparison.pack_id));
+    };
+    let pack = packs.get(&comparison.pack_id).ok_or_else(|| {
+        CatalogueError::message("JPX-file comparison pack disappeared from catalogue")
+    })?;
+    if selected.version != pack.manifest.version {
+        return reject("plan pack version is not selected".into());
+    }
+    if pack.manifest.review_state != ReviewState::Locked {
+        return reject(format!("plan requires locked pack {}", comparison.pack_id));
+    }
+    if !has_ascii_graphic(&comparison.standard)
+        || comparison.clauses.is_empty()
+        || !comparison
+            .clauses
+            .iter()
+            .all(|clause| has_ascii_graphic(clause))
+        || has_duplicates(&comparison.clauses)
+        || !is_lower_hex(&comparison.retrieval_commit, 40)
+        || comparison.cases.is_empty()
+    {
+        return reject("plan has incomplete authority or cases".into());
+    }
+
+    let inventory = pack
+        .manifest
+        .assets
+        .iter()
+        .map(|asset| asset.path.as_str())
+        .collect::<BTreeSet<_>>();
+    let mut claimed_elsewhere = annex_c_and_g_paths(suite);
+    if let Some(extended) = &suite.extended_codestream_comparison {
+        for case in &extended.cases {
+            claimed_elsewhere.insert(&case.input);
+            claimed_elsewhere.extend(case.references.iter().map(String::as_str));
+        }
+    }
+    let mut bound_paths = BTreeSet::new();
+    for case in &comparison.cases {
+        let id = &case.id;
+        validate_id("JPX-file case", id)?;
+        let references = case
+            .pictures
+            .iter()
+            .filter_map(|picture| picture.reference.as_ref())
+            .map(|reference| &reference.path);
+        for path in [&case.input, &case.description]
+            .into_iter()
+            .chain(references)
+        {
+            validate_relative_path("JPX-file asset", path)?;
+            if !inventory.contains(path.as_str()) {
+                return reject(format!(
+                    "case {id} names {path}, which is absent from the locked inventory"
+                ));
+            }
+            if claimed_elsewhere.contains(path.as_str()) {
+                return reject(format!(
+                    "case {id} names {path}, which another comparison plan also uses"
+                ));
+            }
+            if !bound_paths.insert(path.as_str()) {
+                return reject(format!("case {id} repeats {path}"));
+            }
+        }
+
+        let Some(stem) = file_stem_with_extension(&case.input, "jpx") else {
+            return reject(format!("case {id} requires a .jpx input"));
+        };
+        // Catalogue IDs admit no underscore.
+        let name = stem.replace('_', "-");
+        if id.strip_prefix(JPX_FILE_ID_PREFIX) != Some(name.as_str()) {
+            return reject(format!(
+                "case {id} must be named {JPX_FILE_ID_PREFIX}{name}"
+            ));
+        }
+        if file_stem_with_extension(&case.description, "txt") != Some(stem) {
+            return reject(format!("case {id} description is not {stem}.txt"));
+        }
+        // No inspection reads JPX files today. One that does must keep them out of a class cohort.
+        if suite.inspection.as_ref().is_some_and(|inspection| {
+            inspection.pack_id == comparison.pack_id
+                && inspection.classifications.iter().any(|classification| {
+                    classification_matches(classification, &case.input)
+                        && !classification
+                            .cohort
+                            .starts_with(EXTENDED_CODESTREAM_COHORT_PREFIX)
+                })
+        }) {
+            return reject(format!(
+                "case {id} input is inspected outside an {EXTENDED_CODESTREAM_COHORT_PREFIX} cohort"
+            ));
+        }
+
+        let has = |feature| case.features.contains(&feature);
+        let half_float = |picture: &JpxPicture| picture.pixel_format == JpxPixelFormat::HalfFloat;
+        if case.features.is_empty()
+            || has_duplicates(&case.features)
+            || has(JpxFeature::MultipleCompositingLayers) != (case.pictures.len() > 1)
+            || has(JpxFeature::HalfFloatPixelFormat) != case.pictures.iter().any(half_float)
+        {
+            return reject(format!("case {id} features do not fit its pictures"));
+        }
+        if case
+            .pictures
+            .iter()
+            .all(|picture| picture.reference.is_none())
+        {
+            return reject(format!("case {id} has no reference"));
+        }
+        for (index, picture) in case.pictures.iter().enumerate() {
+            let components = match picture.colour_space {
+                JpxColourSpace::Srgb => 3,
+                JpxColourSpace::Greyscale => 1,
+            };
+            if picture.width == 0
+                || picture.height == 0
+                || picture.components != components
+                || !(1..=MAX_COMPONENT_BIT_DEPTH).contains(&picture.bits_per_sample)
+                || (half_float(picture) && picture.bits_per_sample != 16)
+            {
+                return reject(format!("case {id} picture {index} has an invalid shape"));
+            }
+            if let Some(reference) = &picture.reference {
+                validate_jpx_reference(case, stem, index, picture, reference).or_else(reject)?;
+            }
+        }
+    }
+
+    if let Some(unbound) = inventory
+        .iter()
+        .find(|path| path.ends_with(".jpx") && !bound_paths.contains(*path))
+    {
+        return reject(format!("plan leaves {unbound} without a case"));
+    }
+    for discrepancy in &comparison.discrepancies {
+        if discrepancy.cases.is_empty()
+            || has_duplicates(&discrepancy.cases)
+            || !discrepancy
+                .cases
+                .iter()
+                .all(|id| comparison.cases.iter().any(|case| case.id == *id))
+            || ![&discrepancy.source, &discrepancy.stated, &discrepancy.found]
+                .into_iter()
+                .all(|text| has_ascii_graphic(text))
+        {
+            return reject(format!(
+                "discrepancy with {:?} is incomplete or names an unknown case",
+                discrepancy.source
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that `reference` can show picture `index`, and that its recorded mapping holds.
+fn validate_jpx_reference(
+    case: &JpxFileComparisonCase,
+    stem: &str,
+    index: usize,
+    picture: &JpxPicture,
+    reference: &JpxPictureReference,
+) -> Result<(), String> {
+    let id = &case.id;
+    let comparable = match (picture.pixel_format, reference.sample_format) {
+        (JpxPixelFormat::Integer, JpxReferenceSampleFormat::UnsignedInteger) => {
+            !picture.signed && picture.bits_per_sample == reference.bits_per_sample
+        }
+        // Every binary16 value is exact in binary32.
+        (JpxPixelFormat::HalfFloat, JpxReferenceSampleFormat::FloatingPoint) => {
+            matches!(reference.bits_per_sample, 16 | 32)
+        }
+        _ => false,
+    };
+    if !comparable {
+        return Err(format!(
+            "case {id} picture {index} and its reference have different sample formats"
+        ));
+    }
+    let shape = |picture: &JpxPicture| (picture.width, picture.height, picture.components);
+    let (holds, name) = match reference.mapping {
+        JpxReferenceMapping::SolePicture => (case.pictures.len() == 1, stem.to_owned()),
+        JpxReferenceMapping::InferredFromFileNumber => {
+            (case.pictures.len() > 1, format!("{stem}-{index}"))
+        }
+        JpxReferenceMapping::InferredFromPictureShape => (
+            case.pictures.len() > 1
+                && case
+                    .pictures
+                    .iter()
+                    .filter(|other| shape(other) == shape(picture))
+                    .count()
+                    == 1,
+            stem.to_owned(),
+        ),
+    };
+    if !holds || file_stem_with_extension(&reference.path, "tif") != Some(name.as_str()) {
+        return Err(format!(
+            "case {id} picture {index} reference {} does not fit mapping {:?}",
+            reference.path, reference.mapping
+        ));
+    }
+    Ok(())
+}
+
+fn has_duplicates<T: Ord>(values: &[T]) -> bool {
+    values.iter().collect::<BTreeSet<_>>().len() != values.len()
 }
 
 /// The reference order of the Annex H codestream named `stem`. It is fixed here, so that a plan
@@ -3008,6 +3242,9 @@ mod tests {
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jph(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])"
                 | r"^annex-h/extended/[a-z0-9]+(?![\s\S])"
+                | r"^annex-h/jpx/[a-z0-9-]+(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jpx(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.txt(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.j2k(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.pgx(?![\s\S])"
         )
@@ -3048,6 +3285,20 @@ mod tests {
             r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])" => {
                 bounded_portable_path_matches(value, ".tif")
                     || bounded_portable_path_matches(value, ".pgm")
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jpx(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".jpx")
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.txt(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".txt")
+            }
+            r"^annex-h/jpx/[a-z0-9-]+(?![\s\S])" => {
+                value.strip_prefix("annex-h/jpx/").is_some_and(|name| {
+                    !name.is_empty()
+                        && name.bytes().all(|byte| {
+                            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'
+                        })
+                })
             }
             r"^annex-h/extended/[a-z0-9]+(?![\s\S])" => {
                 value.strip_prefix("annex-h/extended/").is_some_and(|name| {
@@ -3164,7 +3415,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 27);
+        assert_eq!(suite.revision, 28);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -6324,7 +6575,7 @@ mod tests {
     #[test]
     fn records_ds1_and_class1_derived_points_on_locked_inputs() {
         let (suite, plan, catalogue) = decoded_fixture();
-        assert_eq!(suite.revision, 27);
+        assert_eq!(suite.revision, 28);
         let class0 = DecodedPixelComplianceClass::Class0;
         let class1 = DecodedPixelComplianceClass::Class1;
         let ds0 = DecodedPixelDerivedSetId::Ds0;
@@ -7415,6 +7666,571 @@ mod tests {
             }),
             ("excessive depth", |plan| {
                 plan["cases"][0]["bits_per_sample"] = serde_json::json!(39)
+            }),
+        ];
+        for (label, update) in rejected_by_schema {
+            let changed = changed_schema_instance(&valid, update);
+            assert!(!bounded_schema_accepts(schema, &changed), "schema: {label}");
+        }
+    }
+
+    fn jpx_fixture() -> (SuiteManifest, JpxFileComparisonPlan, Catalogue) {
+        let (suite, _, catalogue) = inspection_fixture();
+        let comparison = suite
+            .jpx_file_comparison
+            .clone()
+            .expect("JPX-file plan exists");
+        (suite, comparison, catalogue)
+    }
+
+    #[test]
+    fn records_the_annex_h_jpx_files_as_measured_only() {
+        let (suite, comparison, catalogue) = jpx_fixture();
+        validate_jpx_file_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("JPX-file plan validates");
+        assert_eq!(comparison.standard, "ISO/IEC 15444-4:2024");
+        assert_eq!(
+            comparison.clauses,
+            ["Annex H", "H.1", "H.3", "Table H.2"].map(String::from)
+        );
+        let plan = serde_json::to_value(&comparison).expect("JPX-file plan serialises");
+        assert_eq!(plan["normative_status"], "informative");
+        assert_eq!(plan["stated_error_bounds"], "none");
+        assert_eq!(plan["stated_picture_mapping"], "none");
+        assert_eq!(plan["acceptance"], "measured-only");
+
+        let recorded = plan["cases"]
+            .as_array()
+            .expect("cases")
+            .iter()
+            .map(|case| {
+                let pictures = case["pictures"].as_array().expect("pictures").iter();
+                let shapes = pictures.clone().map(|picture| {
+                    serde_json::json!([
+                        picture["width"],
+                        picture["height"],
+                        picture["components"],
+                        picture["bits_per_sample"],
+                        picture["signed"],
+                        picture["pixel_format"],
+                        picture["colour_space"],
+                    ])
+                });
+                let references = pictures.map(|picture| match picture.get("reference") {
+                    None => serde_json::Value::Null,
+                    Some(reference) => serde_json::json!([
+                        reference["path"],
+                        reference["mapping"],
+                        reference["sample_format"],
+                        reference["bits_per_sample"],
+                        reference["extra_channel"],
+                        reference["embedded_icc_profile"],
+                    ]),
+                });
+                serde_json::json!({
+                    "id": case["id"],
+                    "files": [case["input"], case["description"]],
+                    "features": case["features"],
+                    "shapes": shapes.collect::<Vec<_>>(),
+                    "references": references.collect::<Vec<_>>(),
+                })
+            })
+            .collect::<Vec<_>>();
+        let by_number = "inferred-from-file-number";
+        assert_eq!(
+            recorded,
+            [
+                serde_json::json!({
+                    "id": "annex-h/jpx/float",
+                    "files": ["files/testfiles_jpx/float.jpx", "files/descriptions_jpx/float.txt"],
+                    "features": ["non-linear-transformation", "half-float-pixel-format"],
+                    "shapes": [[539, 359, 3, 16, true, "half-float", "srgb"]],
+                    "references": [[
+                        "files/reference_jpx/float.tif", "sole-picture", "floating-point", 32,
+                        "none", false
+                    ]],
+                }),
+                serde_json::json!({
+                    "id": "annex-h/jpx/multi-img",
+                    "files": [
+                        "files/testfiles_jpx/multi_img.jpx", "files/descriptions_jpx/multi_img.txt"
+                    ],
+                    "features": ["multiple-compositing-layers"],
+                    "shapes": [
+                        [480, 270, 3, 8, false, "integer", "srgb"],
+                        [480, 270, 3, 8, false, "integer", "srgb"]
+                    ],
+                    "references": [
+                        [
+                            "files/reference_jpx/multi_img-0.tif", by_number, "unsigned-integer", 8,
+                            "constant-opaque", true
+                        ],
+                        [
+                            "files/reference_jpx/multi_img-1.tif", by_number, "unsigned-integer", 8,
+                            "constant-opaque", true
+                        ]
+                    ],
+                }),
+                serde_json::json!({
+                    "id": "annex-h/jpx/reboxing",
+                    "files": [
+                        "files/testfiles_jpx/reboxing.jpx", "files/descriptions_jpx/reboxing.txt"
+                    ],
+                    "features": [
+                        "multiple-compositing-layers", "fragment-table", "cross-reference"
+                    ],
+                    "shapes": [
+                        [480, 270, 3, 8, false, "integer", "srgb"],
+                        [240, 135, 1, 8, false, "integer", "greyscale"]
+                    ],
+                    "references": [
+                        [
+                            "files/reference_jpx/reboxing.tif", "inferred-from-picture-shape",
+                            "unsigned-integer", 8, "none", false
+                        ],
+                        null
+                    ],
+                }),
+            ]
+        );
+
+        let sources = comparison
+            .discrepancies
+            .iter()
+            .map(|discrepancy| (discrepancy.cases.len(), discrepancy.source.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            sources,
+            [
+                (3, "ISO/IEC 15444-4:2024 H.3"),
+                (1, "ISO/IEC 15444-4:2024 Table H.2"),
+                (1, "files/descriptions_jpx/reboxing.txt"),
+                (3, "ISO/IEC 15444-2:2021 M.8"),
+                (1, "ISO/IEC 15444-2:2021 M.9.2.5"),
+                (1, "ISO/IEC 15444-2:2021 M.9.2.7"),
+                (1, "ISO/IEC 15444-2:2021 M.11.1"),
+                (1, "ISO/IEC 15444-2:2021 M.11.1 and Table M.14"),
+                (1, "ISO/IEC 15444-2:2021 M.11.4"),
+            ]
+        );
+    }
+
+    #[test]
+    fn binds_every_jpx_file_description_and_reference_of_the_pack() {
+        let (_, comparison, catalogue) = jpx_fixture();
+        let bound = comparison
+            .cases
+            .iter()
+            .flat_map(|case| {
+                let references = case
+                    .pictures
+                    .iter()
+                    .filter_map(|item| item.reference.as_ref());
+                [&case.input, &case.description]
+                    .into_iter()
+                    .chain(references.map(|reference| &reference.path))
+            })
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let held = catalogue.packs["jpeg-2000/conformance"]
+            .manifest
+            .assets
+            .iter()
+            .map(|asset| asset.path.clone())
+            .filter(|path| {
+                path.split('/')
+                    .nth(1)
+                    .is_some_and(|name| name.ends_with("_jpx"))
+            })
+            .collect::<BTreeSet<_>>();
+        assert_eq!(held.len(), 10);
+        assert_eq!(bound, held);
+    }
+
+    #[test]
+    fn rejects_jpx_plans_that_misstate_their_files() {
+        type Update = fn(&mut JpxFileComparisonPlan);
+        fn reference(plan: &mut JpxFileComparisonPlan, case: usize) -> &mut JpxPictureReference {
+            plan.cases[case].pictures[0]
+                .reference
+                .as_mut()
+                .expect("reference")
+        }
+        let (suite, comparison, catalogue) = jpx_fixture();
+        let invalid: [(&str, &str, Update); 38] = [
+            ("unselected pack", "unselected pack", |plan| {
+                plan.pack_id = "common/generated-core".into()
+            }),
+            ("blank standard", "incomplete authority", |plan| {
+                plan.standard = " ".into()
+            }),
+            ("no clause", "incomplete authority", |plan| {
+                plan.clauses.clear()
+            }),
+            ("repeated clause", "incomplete authority", |plan| {
+                plan.clauses[1] = plan.clauses[0].clone()
+            }),
+            ("short commit", "incomplete authority", |plan| {
+                plan.retrieval_commit.truncate(12)
+            }),
+            ("no case", "incomplete authority", |plan| plan.cases.clear()),
+            ("case removed", "without a case", |plan| {
+                plan.discrepancies.clear();
+                plan.cases.pop();
+            }),
+            ("repeated case", "repeats", |plan| {
+                plan.cases.push(plan.cases[0].clone())
+            }),
+            ("Annex C identity", "must be named", |plan| {
+                plan.cases[0].id = "annex-c/class1-profile1/float".into()
+            }),
+            ("another file's name", "must be named", |plan| {
+                plan.cases[0].id = "annex-h/jpx/reboxing".into()
+            }),
+            ("absent input", "absent from the locked inventory", |plan| {
+                plan.cases[0].input = "files/testfiles_jpx/absent.jpx".into()
+            }),
+            ("reference as input", "requires a .jpx input", |plan| {
+                let reference = plan.cases[0].pictures[0].reference.take();
+                plan.cases[0].input = reference.expect("reference").path
+            }),
+            ("swapped descriptions", "description is not", |plan| {
+                let (first, rest) = plan.cases.split_at_mut(1);
+                std::mem::swap(&mut first[0].description, &mut rest[0].description)
+            }),
+            ("no feature", "features do not fit", |plan| {
+                plan.cases[0].features.clear()
+            }),
+            ("repeated feature", "features do not fit", |plan| {
+                plan.cases[2].features.push(JpxFeature::FragmentTable)
+            }),
+            ("unmarked layers", "features do not fit", |plan| {
+                plan.cases[2].features.remove(0);
+            }),
+            ("unmarked half floats", "features do not fit", |plan| {
+                plan.cases[0].features.pop();
+            }),
+            (
+                "half floats marked elsewhere",
+                "features do not fit",
+                |plan| {
+                    plan.cases[1]
+                        .features
+                        .push(JpxFeature::HalfFloatPixelFormat)
+                },
+            ),
+            ("no reference", "has no reference", |plan| {
+                plan.cases[0].pictures[0].reference = None
+            }),
+            ("no picture", "features do not fit", |plan| {
+                plan.cases[0].pictures.clear()
+            }),
+            ("empty width", "picture 0 has an invalid shape", |plan| {
+                plan.cases[0].pictures[0].width = 0
+            }),
+            ("empty height", "picture 1 has an invalid shape", |plan| {
+                plan.cases[2].pictures[1].height = 0
+            }),
+            (
+                "three grey components",
+                "picture 1 has an invalid",
+                |plan| plan.cases[2].pictures[1].components = 3,
+            ),
+            (
+                "excessive depth",
+                "picture 1 has an invalid shape",
+                |plan| plan.cases[2].pictures[1].bits_per_sample = 39,
+            ),
+            (
+                "8-bit half floats",
+                "picture 0 has an invalid shape",
+                |plan| plan.cases[0].pictures[0].bits_per_sample = 8,
+            ),
+            ("signed integers", "different sample formats", |plan| {
+                plan.cases[1].pictures[0].signed = true
+            }),
+            ("deeper reference", "different sample formats", |plan| {
+                reference(plan, 1).bits_per_sample = 16
+            }),
+            (
+                "8-bit float reference",
+                "different sample formats",
+                |plan| reference(plan, 0).bits_per_sample = 8,
+            ),
+            ("integer reference", "different sample formats", |plan| {
+                reference(plan, 0).sample_format = JpxReferenceSampleFormat::UnsignedInteger
+            }),
+            ("exchanged references", "does not fit mapping", |plan| {
+                let (first, second) = plan.cases[1].pictures.split_at_mut(1);
+                std::mem::swap(&mut first[0].reference, &mut second[0].reference)
+            }),
+            (
+                "reference of another file",
+                "does not fit mapping",
+                |plan| {
+                    let path = reference(plan, 2).path.clone();
+                    reference(plan, 1).path = path;
+                    plan.cases[2].pictures[0].reference = None;
+                    plan.cases.truncate(2)
+                },
+            ),
+            ("sole of two pictures", "does not fit mapping", |plan| {
+                reference(plan, 2).mapping = JpxReferenceMapping::SolePicture
+            }),
+            ("shape shared by two", "does not fit mapping", |plan| {
+                let picture = plan.cases[2].pictures[0].clone();
+                plan.cases[2].pictures[1] = JpxPicture {
+                    reference: None,
+                    ..picture
+                }
+            }),
+            ("numbered sole picture", "does not fit mapping", |plan| {
+                reference(plan, 0).mapping = JpxReferenceMapping::InferredFromFileNumber
+            }),
+            ("reference on the grey picture", "sample formats", |plan| {
+                let reference = plan.cases[2].pictures[0].reference.take();
+                plan.cases[2].pictures[1].reference = reference;
+                plan.cases[2].pictures[1].bits_per_sample = 16
+            }),
+            ("discrepancy without a case", "discrepancy", |plan| {
+                plan.discrepancies[0].cases.clear()
+            }),
+            ("discrepancy of an unknown case", "discrepancy", |plan| {
+                plan.discrepancies[0].cases[0] = "annex-h/jpx/other".into()
+            }),
+            ("one-sided discrepancy", "discrepancy", |plan| {
+                plan.discrepancies[0].found = " ".into()
+            }),
+        ];
+        for (label, diagnostic, update) in invalid {
+            let mut changed = comparison.clone();
+            update(&mut changed);
+            let error = validate_jpx_file_comparison_plan(&suite, &changed, &catalogue.packs)
+                .expect_err(label)
+                .to_string();
+            assert!(error.contains(diagnostic), "{label}: {error}");
+        }
+    }
+
+    #[test]
+    fn keeps_jpx_files_out_of_every_other_plan() {
+        type Update = fn(&mut SuiteManifest);
+        let (suite, comparison, catalogue) = jpx_fixture();
+        let shared: [(&str, &str, Update); 6] = [
+            ("Annex C input", "another comparison plan", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].input = "files/testfiles_jpx/float.jpx".into();
+            }),
+            ("Annex G reference", "another comparison plan", |suite| {
+                let plan = suite.rendered_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].reference = "files/reference_jpx/float.tif".into();
+            }),
+            ("extended input", "another comparison plan", |suite| {
+                let plan = suite.extended_codestream_comparison.as_mut().expect("plan");
+                plan.cases[0].input = "files/testfiles_jpx/reboxing.jpx".into();
+            }),
+            ("extended reference", "another comparison plan", |suite| {
+                let plan = suite.extended_codestream_comparison.as_mut().expect("plan");
+                plan.cases[0].references[0] = "files/reference_jpx/multi_img-1.tif".into();
+            }),
+            ("Annex C cohort", "inspected outside", |suite| {
+                let rule = &mut suite.inspection.as_mut().expect("plan").classifications[0];
+                rule.path = Some("files/testfiles_jpx/float.jpx".into());
+                rule.path_prefix = None;
+                rule.cohort = "annex-c/class1-profile1".into();
+            }),
+            ("Annex G cohort", "inspected outside", |suite| {
+                let rule = &mut suite.inspection.as_mut().expect("plan").classifications[0];
+                rule.path_prefix = Some("files/testfiles_jpx/".into());
+                rule.path = None;
+                rule.cohort = "annex-g/jp2".into();
+            }),
+        ];
+        for (label, diagnostic, update) in shared {
+            let mut changed = suite.clone();
+            update(&mut changed);
+            let error = validate_jpx_file_comparison_plan(&changed, &comparison, &catalogue.packs)
+                .expect_err(label)
+                .to_string();
+            assert!(error.contains(diagnostic), "{label}: {error}");
+        }
+
+        // The other plans refuse a JPX input themselves, so moving a file there also fails.
+        let mut extended = suite
+            .extended_codestream_comparison
+            .clone()
+            .expect("extended plan exists");
+        extended.cases[0].input = "files/testfiles_jpx/float.jpx".into();
+        assert!(
+            validate_extended_codestream_comparison_plan(&suite, &extended, &catalogue.packs)
+                .is_err()
+        );
+
+        let mut unlocked = catalogue;
+        unlocked
+            .packs
+            .get_mut("jpeg-2000/conformance")
+            .expect("pack exists")
+            .manifest
+            .review_state = ReviewState::Reviewed;
+        assert!(validate_jpx_file_comparison_plan(&suite, &comparison, &unlocked.packs).is_err());
+    }
+
+    #[test]
+    fn catalogue_check_reads_the_jpx_plan() {
+        let (_, _, mut catalogue) = jpx_fixture();
+        let suite = catalogue
+            .suites
+            .get_mut("layer2/conformance-jpeg-2000")
+            .expect("suite exists");
+        let plan = suite.manifest.jpx_file_comparison.as_mut().expect("plan");
+        plan.cases[0].id = "annex-h/jpx/other".into();
+        let error = catalogue.check().expect_err("misnamed case").to_string();
+        assert!(error.contains("must be named"), "{error}");
+    }
+
+    #[test]
+    fn jpx_schema_and_model_reject_limits_classes_and_other_acceptance() {
+        let schema: serde_json::Value =
+            serde_json::from_str(include_str!("../../../schema/suite.schema.json"))
+                .expect("suite schema is valid JSON");
+        let schema = &schema["properties"]["jpx_file_comparison"];
+        let (_, comparison, _) = jpx_fixture();
+        let valid = serde_json::to_value(comparison).expect("JPX-file plan serialises");
+        assert!(bounded_schema_accepts(schema, &valid));
+
+        type Update = fn(&mut serde_json::Value);
+        fn set(value: &mut serde_json::Value, path: &str, key: &str, new: serde_json::Value) {
+            let object = value.pointer_mut(path).expect("path exists");
+            object
+                .as_object_mut()
+                .expect("object")
+                .insert(key.into(), new);
+        }
+        const CASE: &str = "/cases/0";
+        const PICTURE: &str = "/cases/0/pictures/0";
+        const REFERENCE: &str = "/cases/0/pictures/0/reference";
+        let rejected_by_both: [(&str, Update); 17] = [
+            ("plan limit", |plan| {
+                set(plan, "", "peak_error_limit", 1.into())
+            }),
+            ("case limit", |plan| {
+                set(plan, CASE, "peak_error_limit", 1.into())
+            }),
+            ("picture limit", |plan| {
+                set(plan, PICTURE, "mean_squared_error_limit", 1.into())
+            }),
+            ("reference limit", |plan| {
+                set(plan, REFERENCE, "peak_error_limit", 1.into())
+            }),
+            ("compliance class", |plan| {
+                set(plan, CASE, "compliance_class", "1".into())
+            }),
+            ("profile", |plan| set(plan, CASE, "profile", 1.into())),
+            ("normative status", |plan| {
+                set(plan, "", "normative_status", "normative".into())
+            }),
+            ("stated bounds", |plan| {
+                set(plan, "", "stated_error_bounds", "table-h2".into())
+            }),
+            ("stated mapping", |plan| {
+                set(plan, "", "stated_picture_mapping", "table-h2".into())
+            }),
+            ("acceptance", |plan| {
+                set(plan, "", "acceptance", "bounded".into())
+            }),
+            ("unknown feature", |plan| {
+                plan["cases"][0]["features"][0] = "animation".into()
+            }),
+            ("unknown mapping", |plan| {
+                set(plan, REFERENCE, "mapping", "stated".into())
+            }),
+            ("unknown pixel format", |plan| {
+                set(plan, PICTURE, "pixel_format", "mantissa".into())
+            }),
+            ("unknown colour space", |plan| {
+                set(plan, PICTURE, "colour_space", "sycc".into())
+            }),
+            ("unknown sample format", |plan| {
+                set(plan, REFERENCE, "sample_format", "signed-integer".into())
+            }),
+            ("unknown extra channel", |plan| {
+                set(plan, REFERENCE, "extra_channel", "opacity".into())
+            }),
+            ("one-sided discrepancy", |plan| {
+                let discrepancy = plan["discrepancies"][0].as_object_mut();
+                discrepancy.expect("discrepancy").remove("found");
+            }),
+        ];
+        for (label, update) in rejected_by_both {
+            let changed = changed_schema_instance(&valid, update);
+            assert!(!bounded_schema_accepts(schema, &changed), "schema: {label}");
+            assert!(
+                serde_json::from_value::<JpxFileComparisonPlan>(changed).is_err(),
+                "model: {label}"
+            );
+        }
+
+        // Only the reference of a picture is optional.
+        for (path, optional) in [
+            ("", None),
+            (CASE, None),
+            (PICTURE, Some("reference")),
+            (REFERENCE, None),
+            ("/discrepancies/0", None),
+        ] {
+            let object = valid.pointer(path).and_then(serde_json::Value::as_object);
+            for key in object.expect("object").keys() {
+                let mut changed = valid.clone();
+                let target = changed.pointer_mut(path).expect("path exists");
+                target.as_object_mut().expect("object").remove(key);
+                let expected = optional == Some(key.as_str());
+                let label = format!("{path}/{key}");
+                assert_eq!(
+                    bounded_schema_accepts(schema, &changed),
+                    expected,
+                    "{label}"
+                );
+                assert_eq!(
+                    serde_json::from_value::<JpxFileComparisonPlan>(changed).is_ok(),
+                    expected,
+                    "{label}"
+                );
+            }
+        }
+
+        let rejected_by_schema: [(&str, Update); 9] = [
+            ("empty cases", |plan| {
+                set(plan, "", "cases", serde_json::json!([]))
+            }),
+            ("empty pictures", |plan| {
+                set(plan, CASE, "pictures", serde_json::json!([]))
+            }),
+            ("empty features", |plan| {
+                set(plan, CASE, "features", serde_json::json!([]))
+            }),
+            ("Annex C identity", |plan| {
+                set(plan, CASE, "id", "annex-c/class1-profile1/float".into())
+            }),
+            ("JP2 input", |plan| {
+                set(plan, CASE, "input", "files/testfiles_jp2/file1.jp2".into())
+            }),
+            ("TIFF description", |plan| {
+                set(
+                    plan,
+                    CASE,
+                    "description",
+                    "files/reference_jpx/float.tif".into(),
+                )
+            }),
+            ("PGX reference", |plan| {
+                set(plan, REFERENCE, "path", "files/a.pgx".into())
+            }),
+            ("reference depth", |plan| {
+                set(plan, REFERENCE, "bits_per_sample", 12.into())
+            }),
+            ("excessive depth", |plan| {
+                set(plan, PICTURE, "bits_per_sample", 39.into())
             }),
         ];
         for (label, update) in rejected_by_schema {
