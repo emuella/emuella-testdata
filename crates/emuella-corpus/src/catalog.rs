@@ -1,9 +1,10 @@
 use crate::model::{
     AssetInventoryManifest, AssetRecord, CatalogueManifest, DecodedPixelComplianceClass,
     DecodedPixelDecoder, DecodedPixelDerivedSetCodingMode, DecodedPixelDerivedSetId,
-    DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep, InspectionClassification,
-    InspectionExpectation, InspectionFormat, PackKind, PackManifest, RenderedColourSpace,
-    RenderedReferenceLayout, ReviewState, SuiteManifest,
+    DecodedPixelDerivedSetSelection, DecodedPixelNormalisationStep,
+    ExtendedCodestreamCodingExtension, InspectionClassification, InspectionExpectation,
+    InspectionFormat, PackKind, PackManifest, RenderedColourSpace, RenderedReferenceLayout,
+    ReviewState, SuiteManifest,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -286,6 +287,9 @@ impl Catalogue {
             }
             if let Some(comparison) = &suite.rendered_pixel_comparison {
                 validate_rendered_pixel_comparison_plan(suite, comparison, &self.packs)?;
+            }
+            if let Some(comparison) = &suite.extended_codestream_comparison {
+                validate_extended_codestream_comparison_plan(suite, comparison, &self.packs)?;
             }
         }
 
@@ -1026,6 +1030,185 @@ fn classification_matches(classification: &InspectionClassification, path: &str)
 
 fn has_ascii_graphic(value: &str) -> bool {
     value.bytes().any(|byte| (b'!'..=b'~').contains(&byte))
+}
+
+const EXTENDED_CODESTREAM_ID_PREFIX: &str = "annex-h/extended/";
+const EXTENDED_CODESTREAM_COHORT_PREFIX: &str = "annex-h/";
+
+/// Validates the informative Annex H plan and its separation from the Annex C and Annex G plans.
+/// The model already excludes limits and compliance classes from it.
+fn validate_extended_codestream_comparison_plan(
+    suite: &SuiteManifest,
+    comparison: &crate::model::ExtendedCodestreamComparisonPlan,
+    packs: &BTreeMap<String, LocatedPack>,
+) -> Result<(), CatalogueError> {
+    let reject = |detail: String| {
+        Err(CatalogueError::message(format!(
+            "suite {} extended-codestream {detail}",
+            suite.id
+        )))
+    };
+    let Some(selected) = suite
+        .packs
+        .iter()
+        .find(|selected| selected.id == comparison.pack_id)
+    else {
+        return reject(format!("plan names unselected pack {}", comparison.pack_id));
+    };
+    let pack = packs.get(&comparison.pack_id).ok_or_else(|| {
+        CatalogueError::message("extended-codestream comparison pack disappeared from catalogue")
+    })?;
+    if selected.version != pack.manifest.version {
+        return reject("plan pack version is not selected".into());
+    }
+    if pack.manifest.review_state != ReviewState::Locked {
+        return reject(format!("plan requires locked pack {}", comparison.pack_id));
+    }
+    if !has_ascii_graphic(&comparison.standard)
+        || comparison.clauses.is_empty()
+        || !comparison
+            .clauses
+            .iter()
+            .all(|clause| has_ascii_graphic(clause))
+        || comparison.clauses.iter().collect::<BTreeSet<_>>().len() != comparison.clauses.len()
+        || !is_lower_hex(&comparison.retrieval_commit, 40)
+        || comparison.cases.is_empty()
+    {
+        return reject("plan has incomplete authority or cases".into());
+    }
+
+    let inventory = pack
+        .manifest
+        .assets
+        .iter()
+        .map(|asset| asset.path.as_str())
+        .collect::<BTreeSet<_>>();
+    let claimed_elsewhere = annex_c_and_g_paths(suite);
+    let mut bound_paths = BTreeSet::new();
+    for case in &comparison.cases {
+        let id = &case.id;
+        validate_id("extended-codestream case", id)?;
+        for path in std::iter::once(&case.input).chain(&case.references) {
+            validate_relative_path("extended-codestream asset", path)?;
+            if !inventory.contains(path.as_str()) {
+                return reject(format!(
+                    "case {id} names {path}, which is absent from the locked inventory"
+                ));
+            }
+            if claimed_elsewhere.contains(path.as_str()) {
+                return reject(format!(
+                    "case {id} names {path}, which an Annex C or Annex G comparison also uses"
+                ));
+            }
+            if !bound_paths.insert(path.as_str()) {
+                return reject(format!("case {id} repeats {path}"));
+            }
+        }
+
+        let Some(stem) = file_stem_with_extension(&case.input, "j2k") else {
+            return reject(format!("case {id} requires a .j2k input"));
+        };
+        if id.strip_prefix(EXTENDED_CODESTREAM_ID_PREFIX) != Some(stem) {
+            return reject(format!(
+                "case {id} must be named {EXTENDED_CODESTREAM_ID_PREFIX}{stem}"
+            ));
+        }
+        if !classified_as_extended_codestream(suite, &comparison.pack_id, &case.input) {
+            return reject(format!(
+                "case {id} input is not inspected as j2k in an {EXTENDED_CODESTREAM_COHORT_PREFIX} cohort"
+            ));
+        }
+
+        let component_limit = usize::from(MAX_CODESTREAM_COMPONENTS);
+        if !(1..=component_limit).contains(&usize::from(case.codestream_components))
+            || !(1..=component_limit).contains(&case.references.len())
+            || case.width == 0
+            || case.height == 0
+            || !(1..=MAX_COMPONENT_BIT_DEPTH).contains(&case.bits_per_sample)
+        {
+            return reject(format!("case {id} has an invalid component shape"));
+        }
+        // Without a component transformation, SIZ declares the output components
+        // (ISO/IEC 15444-2:2021 K.1.2).
+        if case.coding_extension == ExtendedCodestreamCodingExtension::NonLinearTransformation
+            && case.references.len() != usize::from(case.codestream_components)
+        {
+            return reject(format!(
+                "case {id} changes the component count without a component transformation"
+            ));
+        }
+        // Table H.1 names each reference after its codestream and output component.
+        for (component, reference) in case.references.iter().enumerate() {
+            if file_stem_with_extension(reference, "pgx")
+                != Some(format!("{stem}-{component}").as_str())
+            {
+                return reject(format!(
+                    "case {id} reference {reference} is not {stem}-{component}.pgx"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// ISO/IEC 15444-1 limits a component to 38 bits.
+const MAX_COMPONENT_BIT_DEPTH: u8 = 38;
+
+/// Every input and reference path of the suite's Annex C and Annex G comparison plans.
+fn annex_c_and_g_paths(suite: &SuiteManifest) -> BTreeSet<&str> {
+    let mut paths = BTreeSet::new();
+    if let Some(decoded) = &suite.decoded_pixel_comparison {
+        for case in &decoded.cases {
+            paths.extend([case.input.as_str(), case.reference.as_str()]);
+        }
+        for group in &decoded.choice_groups {
+            paths.insert(group.input.as_str());
+            paths.extend(
+                group
+                    .alternatives
+                    .iter()
+                    .map(|item| item.reference.as_str()),
+            );
+        }
+        for case in decoded.derived_sets.iter().flat_map(|set| &set.cases) {
+            paths.extend(case.variants.iter().map(|variant| variant.input.as_str()));
+        }
+    }
+    if let Some(rendered) = &suite.rendered_pixel_comparison {
+        for case in &rendered.cases {
+            paths.extend([case.input.as_str(), case.reference.as_str()]);
+        }
+        for case in &rendered.jph_cases {
+            paths.insert(case.reference.as_str());
+            paths.extend(case.variants.iter().map(|variant| variant.input.as_str()));
+        }
+    }
+    paths
+}
+
+fn file_stem_with_extension<'a>(path: &'a str, extension: &str) -> Option<&'a str> {
+    let (stem, found) = path.rsplit('/').next()?.rsplit_once('.')?;
+    (found == extension && !stem.is_empty()).then_some(stem)
+}
+
+/// Reports whether the suite's inspection plan assigns `input` to the J2K format and an Annex H
+/// cohort. Unlike [`inspection_format_matches`], a missing plan or classification fails, because
+/// the cohort is what keeps an informative result apart from a class claim.
+fn classified_as_extended_codestream(suite: &SuiteManifest, pack_id: &str, input: &str) -> bool {
+    suite.inspection.as_ref().is_some_and(|inspection| {
+        inspection.pack_id == pack_id
+            && inspection
+                .classifications
+                .iter()
+                .filter(|classification| classification_matches(classification, input))
+                .map(|classification| {
+                    classification.format == InspectionFormat::J2k
+                        && classification
+                            .cohort
+                            .starts_with(EXTENDED_CODESTREAM_COHORT_PREFIX)
+                })
+                .eq([true])
+    })
 }
 
 fn validate_decoded_pixel_comparison_plan(
@@ -2504,7 +2687,7 @@ mod tests {
                 "type" => assert!(
                     value.as_str().is_some_and(|value| matches!(
                         value,
-                        "object" | "array" | "string" | "integer" | "number"
+                        "object" | "array" | "string" | "integer" | "number" | "boolean"
                     )),
                     "bounded schema type must be one supported string"
                 ),
@@ -2588,6 +2771,7 @@ mod tests {
             "array" => &["type", "const", "minItems", "uniqueItems", "items"],
             "string" => &["type", "const", "minLength", "pattern"],
             "integer" | "number" => &["type", "const", "minimum", "maximum"],
+            "boolean" => &["type"],
             _ => unreachable!("bounded schema type was validated above"),
         };
         for keyword in schema.keys() {
@@ -2751,6 +2935,7 @@ mod tests {
             "number" => instance
                 .as_f64()
                 .is_some_and(|value| bounded_numeric_limits_accept(schema, value)),
+            "boolean" => instance.is_boolean(),
             other => panic!("unsupported bounded schema type {other}"),
         }
     }
@@ -2779,6 +2964,9 @@ mod tests {
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.tif(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.jph(?![\s\S])"
                 | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])"
+                | r"^annex-h/extended/[a-z0-9]+(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.j2k(?![\s\S])"
+                | r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.pgx(?![\s\S])"
         )
     }
 
@@ -2817,6 +3005,20 @@ mod tests {
             r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:tif|pgm)(?![\s\S])" => {
                 bounded_portable_path_matches(value, ".tif")
                     || bounded_portable_path_matches(value, ".pgm")
+            }
+            r"^annex-h/extended/[a-z0-9]+(?![\s\S])" => {
+                value.strip_prefix("annex-h/extended/").is_some_and(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+                })
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.j2k(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".j2k")
+            }
+            r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.pgx(?![\s\S])" => {
+                bounded_portable_path_matches(value, ".pgx")
             }
             other => panic!("unsupported bounded schema pattern {other}"),
         }
@@ -2919,7 +3121,7 @@ mod tests {
         let source = fs::read_to_string(root.join("suites/conformance-jpeg-2000.toml"))
             .expect("suite source is readable");
         let suite: SuiteManifest = toml::from_str(&source).expect("suite deserialises");
-        assert_eq!(suite.revision, 25);
+        assert_eq!(suite.revision, 26);
         let comparison = suite
             .rendered_pixel_comparison
             .as_ref()
@@ -6079,7 +6281,7 @@ mod tests {
     #[test]
     fn records_ds1_and_class1_derived_points_on_locked_inputs() {
         let (suite, plan, catalogue) = decoded_fixture();
-        assert_eq!(suite.revision, 25);
+        assert_eq!(suite.revision, 26);
         let class0 = DecodedPixelComplianceClass::Class0;
         let class1 = DecodedPixelComplianceClass::Class1;
         let ds0 = DecodedPixelDerivedSetId::Ds0;
@@ -6627,6 +6829,411 @@ mod tests {
                 .to_string()
                 .contains("lacks decoded-output normalisation")
         );
+    }
+
+    fn extended_fixture() -> (
+        SuiteManifest,
+        crate::model::ExtendedCodestreamComparisonPlan,
+        Catalogue,
+    ) {
+        let (suite, _, catalogue) = inspection_fixture();
+        let comparison = suite
+            .extended_codestream_comparison
+            .clone()
+            .expect("extended codestream plan exists");
+        (suite, comparison, catalogue)
+    }
+
+    #[test]
+    fn records_the_annex_h_extended_codestreams_as_measured_only() {
+        let (suite, comparison, catalogue) = extended_fixture();
+        validate_extended_codestream_comparison_plan(&suite, &comparison, &catalogue.packs)
+            .expect("extended codestream plan validates");
+        assert_eq!(comparison.standard, "ISO/IEC 15444-4:2024");
+        assert_eq!(
+            comparison.clauses,
+            ["Annex H", "H.1", "H.2", "Table H.1"].map(String::from)
+        );
+        let plan = serde_json::to_value(&comparison).expect("extended plan serialises");
+        assert_eq!(plan["normative_status"], "informative");
+        assert_eq!(plan["stated_error_bounds"], "none");
+        assert_eq!(plan["acceptance"], "measured-only");
+
+        // Input, tool, SIZ component count and output component count of every codestream.
+        let recorded = comparison
+            .cases
+            .iter()
+            .map(|case| {
+                assert_eq!((case.width, case.height), (480, 270));
+                assert_eq!((case.bits_per_sample, case.signed), (8, false));
+                (
+                    case.id.as_str(),
+                    case.input.as_str(),
+                    case.coding_extension,
+                    case.codestream_components,
+                    case.references.len(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let mct = ExtendedCodestreamCodingExtension::MultipleComponentTransformation;
+        let nlt = ExtendedCodestreamCodingExtension::NonLinearTransformation;
+        assert_eq!(
+            recorded,
+            [
+                (
+                    "annex-h/extended/mct1",
+                    "files/codestreams_extended/mct1.j2k",
+                    mct,
+                    60,
+                    60
+                ),
+                (
+                    "annex-h/extended/mct2",
+                    "files/codestreams_extended/mct2.j2k",
+                    mct,
+                    180,
+                    180
+                ),
+                (
+                    "annex-h/extended/mct3o",
+                    "files/codestreams_extended/mct3o.j2k",
+                    mct,
+                    2,
+                    3
+                ),
+                (
+                    "annex-h/extended/nlt1",
+                    "files/codestreams_extended/nlt1.j2k",
+                    nlt,
+                    3,
+                    3
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn binds_every_extended_codestream_and_reference_in_the_locked_inventory_once() {
+        let (_, comparison, catalogue) = extended_fixture();
+        let assets = &catalogue.packs["jpeg-2000/conformance"].manifest.assets;
+        let locked = |prefix: &str| {
+            assets
+                .iter()
+                .map(|asset| asset.path.as_str())
+                .filter(|path| path.starts_with(prefix))
+                .collect::<BTreeSet<_>>()
+        };
+        let inputs = comparison
+            .cases
+            .iter()
+            .map(|case| case.input.as_str())
+            .collect::<BTreeSet<_>>();
+        let references = comparison
+            .cases
+            .iter()
+            .flat_map(|case| case.references.iter().map(String::as_str))
+            .collect::<Vec<_>>();
+        assert_eq!(inputs, locked("files/codestreams_extended/"));
+        assert_eq!(references.len(), 60 + 180 + 3 + 3);
+        assert_eq!(
+            references.into_iter().collect::<BTreeSet<_>>(),
+            locked("files/reference_extended/")
+        );
+        // Each reference holds one byte a sample after a `PG ML +8 480 270` header line.
+        assert!(
+            assets
+                .iter()
+                .filter(|asset| asset.path.starts_with("files/reference_extended/"))
+                .all(|asset| asset.bytes == 17 + 480 * 270)
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_extended_codestream_plans() {
+        type Update = fn(&mut crate::model::ExtendedCodestreamComparisonPlan);
+        let (suite, comparison, catalogue) = extended_fixture();
+        let invalid: [(&str, &str, Update); 21] = [
+            ("unselected pack", "unselected pack", |plan| {
+                plan.pack_id = "common/generated-core".into()
+            }),
+            ("blank standard", "incomplete authority", |plan| {
+                plan.standard = " ".into()
+            }),
+            ("no clauses", "incomplete authority", |plan| {
+                plan.clauses.clear()
+            }),
+            ("repeated clause", "incomplete authority", |plan| {
+                plan.clauses.push("H.1".into())
+            }),
+            ("short revision", "incomplete authority", |plan| {
+                plan.retrieval_commit.truncate(7)
+            }),
+            ("no cases", "incomplete authority", |plan| {
+                plan.cases.clear()
+            }),
+            ("Annex C identity", "must be named", |plan| {
+                plan.cases[0].id = "annex-c/class1-profile1/mct1".into()
+            }),
+            ("identity of another codestream", "must be named", |plan| {
+                plan.cases[0].id = "annex-h/extended/mct2".into()
+            }),
+            ("parent traversal", "asset", |plan| {
+                plan.cases[0].input = "files/../mct1.j2k".into()
+            }),
+            ("absent input", "absent from the locked", |plan| {
+                plan.cases[0].input = "files/codestreams_extended/mct9.j2k".into()
+            }),
+            ("absent reference", "absent from the locked", |plan| {
+                plan.cases[0].references[0] = "files/reference_extended/mct1-60.pgx".into()
+            }),
+            ("input of another format", "requires a .j2k", |plan| {
+                plan.cases[0].input = "files/descriptions_extended/mct1.txt".into()
+            }),
+            ("repeated input", "repeats", |plan| {
+                plan.cases[1].input = plan.cases[0].input.clone()
+            }),
+            ("repeated reference", "repeats", |plan| {
+                plan.cases[0].references[1] = plan.cases[0].references[0].clone()
+            }),
+            ("swapped components", "is not mct1-0.pgx", |plan| {
+                plan.cases[0].references.swap(0, 1)
+            }),
+            ("reference of another codestream", "is not", |plan| {
+                plan.cases.truncate(1);
+                plan.cases[0].references[0] = "files/reference_extended/mct2-0.pgx".into()
+            }),
+            ("no references", "invalid component shape", |plan| {
+                plan.cases[0].references.clear()
+            }),
+            ("no codestream components", "invalid component", |plan| {
+                plan.cases[0].codestream_components = 0
+            }),
+            ("empty extent", "invalid component shape", |plan| {
+                plan.cases[0].height = 0
+            }),
+            ("excessive depth", "invalid component shape", |plan| {
+                plan.cases[0].bits_per_sample = 39
+            }),
+            (
+                "non-linear component count",
+                "without a component transformation",
+                |plan| plan.cases[3].codestream_components = 2,
+            ),
+        ];
+        for (label, diagnostic, update) in invalid {
+            let mut changed = comparison.clone();
+            update(&mut changed);
+            let error =
+                validate_extended_codestream_comparison_plan(&suite, &changed, &catalogue.packs)
+                    .expect_err(label)
+                    .to_string();
+            assert!(error.contains(diagnostic), "{label}: {error}");
+        }
+    }
+
+    #[test]
+    fn keeps_extended_codestreams_out_of_annex_c_and_annex_g_plans() {
+        type Update = fn(&mut SuiteManifest);
+        let (suite, comparison, catalogue) = extended_fixture();
+        let input = "files/codestreams_extended/nlt1.j2k";
+        let reference = "files/reference_extended/nlt1-0.pgx";
+        assert_eq!(comparison.cases[3].input, input);
+        assert_eq!(comparison.cases[3].references[0], reference);
+        let shared: [(&str, Update); 9] = [
+            ("scalar input", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].input = "files/codestreams_extended/nlt1.j2k".into();
+            }),
+            ("scalar reference", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].reference = "files/reference_extended/nlt1-0.pgx".into();
+            }),
+            ("choice-group input", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.choice_groups[0].input = "files/codestreams_extended/nlt1.j2k".into();
+            }),
+            ("choice-group reference", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.choice_groups[0].alternatives[0].reference =
+                    "files/reference_extended/nlt1-0.pgx".into();
+            }),
+            ("derived-set input", |suite| {
+                let plan = suite.decoded_pixel_comparison.as_mut().expect("plan");
+                plan.derived_sets[0].cases[0].variants[0].input =
+                    "files/codestreams_extended/nlt1.j2k".into();
+            }),
+            ("rendered input", |suite| {
+                let plan = suite.rendered_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].input = "files/codestreams_extended/nlt1.j2k".into();
+            }),
+            ("rendered reference", |suite| {
+                let plan = suite.rendered_pixel_comparison.as_mut().expect("plan");
+                plan.cases[0].reference = "files/reference_extended/nlt1-0.pgx".into();
+            }),
+            ("JPH variant", |suite| {
+                let plan = suite.rendered_pixel_comparison.as_mut().expect("plan");
+                plan.jph_cases[0].variants[0].input = "files/codestreams_extended/nlt1.j2k".into();
+            }),
+            ("JPH reference", |suite| {
+                let plan = suite.rendered_pixel_comparison.as_mut().expect("plan");
+                plan.jph_cases[0].reference = "files/reference_extended/nlt1-0.pgx".into();
+            }),
+        ];
+        for (label, update) in shared {
+            let mut changed = suite.clone();
+            update(&mut changed);
+            let error = validate_extended_codestream_comparison_plan(
+                &changed,
+                &comparison,
+                &catalogue.packs,
+            )
+            .expect_err(label)
+            .to_string();
+            assert!(error.contains("Annex C or Annex G"), "{label}: {error}");
+        }
+
+        let unclassified: [(&str, Update); 4] = [
+            ("no inspection plan", |suite| suite.inspection = None),
+            ("inspection of another pack", |suite| {
+                suite.inspection.as_mut().expect("plan").pack_id = "common/generated-core".into();
+            }),
+            ("Annex C cohort", |suite| {
+                let inspection = suite.inspection.as_mut().expect("plan");
+                for rule in &mut inspection.classifications {
+                    rule.cohort = "annex-c/class0-profile0".into();
+                }
+            }),
+            ("HTJ2K format", |suite| {
+                let inspection = suite.inspection.as_mut().expect("plan");
+                for rule in &mut inspection.classifications {
+                    rule.format = InspectionFormat::Htj2k;
+                }
+            }),
+        ];
+        for (label, update) in unclassified {
+            let mut changed = suite.clone();
+            update(&mut changed);
+            let error = validate_extended_codestream_comparison_plan(
+                &changed,
+                &comparison,
+                &catalogue.packs,
+            )
+            .expect_err(label)
+            .to_string();
+            assert!(error.contains("cohort"), "{label}: {error}");
+        }
+
+        let mut unlocked = catalogue;
+        unlocked
+            .packs
+            .get_mut("jpeg-2000/conformance")
+            .expect("pack exists")
+            .manifest
+            .review_state = ReviewState::Reviewed;
+        assert!(
+            validate_extended_codestream_comparison_plan(&suite, &comparison, &unlocked.packs)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn extended_schema_and_model_reject_limits_classes_and_other_acceptance() {
+        let schema: serde_json::Value =
+            serde_json::from_str(include_str!("../../../schema/suite.schema.json"))
+                .expect("suite schema is valid JSON");
+        let schema = &schema["properties"]["extended_codestream_comparison"];
+        let (_, comparison, _) = extended_fixture();
+        let valid = serde_json::to_value(comparison).expect("extended plan serialises");
+        assert!(bounded_schema_accepts(schema, &valid));
+
+        // Neither layer can express a limit, a compliance identity or a stronger acceptance.
+        type Update = fn(&mut serde_json::Value);
+        let rejected_by_both: [(&str, Update); 14] = [
+            ("plan-wide limit", |plan| {
+                plan["peak_error_limit"] = serde_json::json!(1)
+            }),
+            ("case peak limit", |plan| {
+                plan["cases"][0]["peak_error_limit"] = serde_json::json!(1)
+            }),
+            ("case MSE limit", |plan| {
+                plan["cases"][0]["mean_squared_error_limit"] = serde_json::json!(1.0)
+            }),
+            ("compliance class", |plan| {
+                plan["cases"][0]["compliance_class"] = serde_json::json!("1")
+            }),
+            ("profile", |plan| {
+                plan["cases"][0]["profile"] = serde_json::json!(1)
+            }),
+            ("normative status", |plan| {
+                plan["normative_status"] = serde_json::json!("normative")
+            }),
+            ("stated bounds", |plan| {
+                plan["stated_error_bounds"] = serde_json::json!("table-h1")
+            }),
+            ("acceptance", |plan| {
+                plan["acceptance"] = serde_json::json!("bounded")
+            }),
+            ("coding extension", |plan| {
+                plan["cases"][0]["coding_extension"] = serde_json::json!("trellis")
+            }),
+            ("absent status", |plan| {
+                plan.as_object_mut()
+                    .expect("plan")
+                    .remove("normative_status");
+            }),
+            ("absent bounds fact", |plan| {
+                plan.as_object_mut()
+                    .expect("plan")
+                    .remove("stated_error_bounds");
+            }),
+            ("absent acceptance", |plan| {
+                plan.as_object_mut().expect("plan").remove("acceptance");
+            }),
+            ("absent references", |plan| {
+                plan["cases"][0]
+                    .as_object_mut()
+                    .expect("case")
+                    .remove("references");
+            }),
+            ("textual signedness", |plan| {
+                plan["cases"][0]["signed"] = serde_json::json!("false")
+            }),
+        ];
+        for (label, update) in rejected_by_both {
+            let changed = changed_schema_instance(&valid, update);
+            assert!(!bounded_schema_accepts(schema, &changed), "schema: {label}");
+            assert!(
+                serde_json::from_value::<crate::model::ExtendedCodestreamComparisonPlan>(changed)
+                    .is_err(),
+                "model: {label}"
+            );
+        }
+
+        let rejected_by_schema: [(&str, Update); 7] = [
+            ("empty cases", |plan| plan["cases"] = serde_json::json!([])),
+            ("empty references", |plan| {
+                plan["cases"][0]["references"] = serde_json::json!([])
+            }),
+            ("Annex C identity", |plan| {
+                plan["cases"][0]["id"] = serde_json::json!("annex-c/class1-profile1/mct1")
+            }),
+            ("JP2 input", |plan| {
+                plan["cases"][0]["input"] = serde_json::json!("files/testfiles_jp2/file1.jp2")
+            }),
+            ("TIFF reference", |plan| {
+                plan["cases"][0]["references"][0] = serde_json::json!("files/a.tif")
+            }),
+            ("excessive components", |plan| {
+                plan["cases"][0]["codestream_components"] = serde_json::json!(16_385)
+            }),
+            ("excessive depth", |plan| {
+                plan["cases"][0]["bits_per_sample"] = serde_json::json!(39)
+            }),
+        ];
+        for (label, update) in rejected_by_schema {
+            let changed = changed_schema_instance(&valid, update);
+            assert!(!bounded_schema_accepts(schema, &changed), "schema: {label}");
+        }
     }
 
     #[test]
