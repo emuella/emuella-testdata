@@ -415,7 +415,7 @@
               "input": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.jpx(?![\\s\\S])" },
               "description": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.txt(?![\\s\\S])" },
               "features": {
-                "type": "array", "minItems": 1,
+                "type": "array", "minItems": 1, "uniqueItems": true,
                 "items": {
                   "enum": [
                     "multiple-compositing-layers", "fragment-table", "cross-reference",

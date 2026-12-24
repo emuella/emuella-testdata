@@ -3065,9 +3065,10 @@ mod tests {
                 .get("items")
                 .and_then(serde_json::Value::as_object)
                 .expect("bounded schema uniqueItems requires an items schema");
-            assert_eq!(
-                items.get("type").and_then(serde_json::Value::as_str),
-                Some("string"),
+            let members = items.get("enum").and_then(serde_json::Value::as_array);
+            assert!(
+                items.get("type").is_some_and(|kind| kind == "string")
+                    || members.is_some_and(|members| members.iter().all(|value| value.is_string())),
                 "bounded schema uniqueItems requires string items with exact equality"
             );
         }
@@ -3927,19 +3928,24 @@ mod tests {
             clauses_schema,
             &serde_json::json!(["G.1", "G.1"])
         ));
-        let numeric_unique_schema = serde_json::json!({
-            "type": "array",
-            "uniqueItems": true,
-            "items": { "type": "number" }
-        });
-        for representations in [serde_json::json!([1, 1.0]), serde_json::json!([0, -0.0])] {
-            assert!(
-                std::panic::catch_unwind(|| {
-                    bounded_schema_accepts(&numeric_unique_schema, &representations)
-                })
-                .is_err(),
-                "numeric representations must not enter the bounded uniqueItems evaluator"
-            );
+        for numeric_items in [
+            serde_json::json!({ "type": "number" }),
+            serde_json::json!({ "enum": ["0", 0, 1] }),
+        ] {
+            let numeric_unique_schema = serde_json::json!({
+                "type": "array",
+                "uniqueItems": true,
+                "items": numeric_items
+            });
+            for representations in [serde_json::json!([1, 1.0]), serde_json::json!([0, -0.0])] {
+                assert!(
+                    std::panic::catch_unwind(|| {
+                        bounded_schema_accepts(&numeric_unique_schema, &representations)
+                    })
+                    .is_err(),
+                    "numeric representations must not enter the bounded uniqueItems evaluator"
+                );
+            }
         }
         let malformed = [
             (
@@ -8199,7 +8205,7 @@ mod tests {
             }
         }
 
-        let rejected_by_schema: [(&str, Update); 9] = [
+        let rejected_by_schema: [(&str, Update); 10] = [
             ("empty cases", |plan| {
                 set(plan, "", "cases", serde_json::json!([]))
             }),
@@ -8208,6 +8214,11 @@ mod tests {
             }),
             ("empty features", |plan| {
                 set(plan, CASE, "features", serde_json::json!([]))
+            }),
+            ("repeated feature", |plan| {
+                let features = plan["cases"][0]["features"].as_array_mut();
+                let features = features.expect("features");
+                features.push(features[0].clone());
             }),
             ("Annex C identity", |plan| {
                 set(plan, CASE, "id", "annex-c/class1-profile1/float".into())

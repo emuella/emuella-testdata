@@ -357,10 +357,11 @@ that shares an input or reference with any other comparison plan.
 
 `pictures[i]` is compositing layer `i`. None of the files has a Codestream
 Registration box, so layer `i` is codestream `i` (ISO/IEC 15444-2:2021 M.5.1.1),
-counting Contiguous Codestream and Fragment Table boxes in file order. A
-picture's fields hold after its headers are resolved against the defaults in the
-JP2 Header box (M.5.2.1). `features` names what the file exercises, so that a
-reader without it can report the case as not implemented.
+counting Contiguous Codestream and Fragment Table boxes in file order
+(M.5.1.3). A picture's fields hold after its headers are resolved against the
+defaults in the JP2 Header box (M.5.2.1). `features` names what the file
+exercises, each once, so that a reader without it can report the case as not
+implemented.
 
 | Case | Pictures | Exercises |
 | --- | --- | --- |
@@ -426,8 +427,8 @@ the rule. This contract does not say that a reader has to accept them.
 
 The contract follows Annex H, H.1, H.3 and Table H.2 (PDF pages 51 and 52) at the
 retrieval revision the Annex C records use, and ISO/IEC 15444-2:2021 M.5.1.1,
-M.5.2.1, M.8, M.9.2.5, M.9.2.7, M.11.1, M.11.4 and M.11.7.8 (PDF pages 164, 165,
-175, 177, 182 to 188 and 206 to 208) at retrieval revision
+M.5.1.3, M.5.2.1, M.8, M.9.2.5, M.9.2.7, M.11.1, M.11.4 and M.11.7.8 (PDF pages
+164, 165, 175, 177, 182 to 188 and 206 to 208) at retrieval revision
 `cfb91bb6371f797e23b4a589faa555746fef4be6`. The remaining values come from the
 boxes, the SIZ, COD and NLT marker segments and the TIFF tags of the locked files.
 
