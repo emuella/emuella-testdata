@@ -748,7 +748,8 @@ pub struct JpxFileComparisonCase {
     pub features: Vec<JpxFeature>,
     /// One picture for each compositing layer, in sequence order. None of the files has a
     /// Codestream Registration box, so picture `i` is codestream `i`, counting Contiguous
-    /// Codestream and Fragment Table boxes in file order (ISO/IEC 15444-2:2021 M.5.1.1).
+    /// Codestream and Fragment Table boxes in file order (ISO/IEC 15444-2:2021 M.5.1.1 and
+    /// M.5.1.3).
     pub pictures: Vec<JpxPicture>,
 }
 
